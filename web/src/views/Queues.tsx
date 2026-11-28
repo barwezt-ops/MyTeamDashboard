@@ -27,18 +27,27 @@ function Board({ view }: { view: BoardView }) {
                   {queue.short ? ` · ${queue.short} short` : ""}
                 </span>
               </div>
-              <ul>
-                {queue.agents.map((agent) => (
-                  <li key={agent.code}>
-                    <Person name={agent.name} code={agent.code} />
-                    <span className={agent.state === "on" ? "tag good" : "tag"}>
-                      {agent.state === "on"
-                        ? (agent.shiftStart ?? "on")
-                        : agent.state}
-                    </span>
-                  </li>
-                ))}
-              </ul>
+              {queue.departments.map((group) => (
+                <div key={group.label}>
+                  <h4 title={group.agents[0]?.departmentTooltip}>
+                    {group.label} · {group.agents.length}
+                  </h4>
+                  <ul>
+                    {group.agents.map((agent) => (
+                      <li key={agent.code}>
+                        <Person name={agent.name} code={agent.code} />
+                        <span
+                          className={agent.state === "on" ? "tag good" : "tag"}
+                        >
+                          {agent.state === "on"
+                            ? (agent.shiftStart ?? "on")
+                            : agent.state}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
             </article>
           ))}
         </div>

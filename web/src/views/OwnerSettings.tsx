@@ -408,6 +408,44 @@ function MprLayout({ settings }: { settings: V2Settings }) {
   );
 }
 
+function DepartmentNames({ settings }: { settings: V2Settings }) {
+  const [text, setText] = useState(
+    Object.entries(settings.departmentNames)
+      .map(([key, name]) => key + "=" + name)
+      .join("\n"),
+  );
+  return (
+    <SaveForm
+      title="Department names"
+      id="departments"
+      intro="One code=full name per line. Used for tooltips only; labels always come from TEAM Account 2."
+      done="Department names saved."
+      values={() => ({
+        departmentNames: Object.fromEntries(
+          text
+            .split("\n")
+            .filter((line) => line.trim())
+            .map((line) => {
+              const at = line.indexOf("=");
+              return at < 0
+                ? [line.trim(), ""]
+                : [line.slice(0, at).trim(), line.slice(at + 1).trim()];
+            }),
+        ),
+      })}
+    >
+      <label>
+        Abbreviation legend
+        <textarea
+          rows={6}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+        />
+      </label>
+    </SaveForm>
+  );
+}
+
 export function OwnerSettings({
   configHours,
 }: {
@@ -436,6 +474,7 @@ export function OwnerSettings({
   return (
     <div className="owner-settings">
       <Corrections />
+      <DepartmentNames key={key("departmentNames")} settings={saved} />
       <Thresholds
         key={key(...thresholds.map(([field]) => field), "coachingTarget")}
         settings={saved}

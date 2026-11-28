@@ -131,7 +131,7 @@ export interface RosterEvent {
   id: number;
   date: string;
   code: Code;
-  type: "new" | "left" | "moved" | "rejoined";
+  type: "new" | "left" | "moved" | "rejoined" | "department";
   detail: string;
   firstName: string;
 }

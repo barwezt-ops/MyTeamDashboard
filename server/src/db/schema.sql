@@ -9,7 +9,7 @@ CREATE TABLE IF NOT EXISTS roster_snapshots (
 );
 CREATE TABLE IF NOT EXISTS roster_events (
   id INTEGER PRIMARY KEY AUTOINCREMENT, date TEXT, code TEXT,
-  type TEXT CHECK(type IN ('new','left','moved','rejoined')), detail TEXT
+  type TEXT CHECK(type IN ('new','left','moved','rejoined','department')), detail TEXT
 );
 CREATE TABLE IF NOT EXISTS schedule_days (
   code TEXT, date TEXT, raw TEXT, status TEXT, shift_start TEXT, synced_at TEXT, PRIMARY KEY (code, date)

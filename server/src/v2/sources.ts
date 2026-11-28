@@ -130,7 +130,7 @@ export function parseQueues(
   const warnings = [];
   if (blankLines) warnings.push("QUEUE_LINE_BLANK:" + blankLines);
   const absent = [...codes].filter((id) => !seen.has(id)).length;
-  if (absent) warnings.push("QUEUE_AGENTS_MISSING:" + absent);
+  if (absent) warnings.push("INFO:QUEUE_AGENTS_MISSING:" + absent);
   return { records, warnings };
 }
 

@@ -6,6 +6,7 @@ import { absenceCounts, absenceTypes } from "./absences.js";
 import { daysApart } from "./cycle.js";
 import type { DashboardData, V2Agent } from "./data.js";
 import { gridCells, cycleLabel } from "./grid.js";
+import { departmentLabel, departmentTooltip } from "./departments.js";
 import { noLine } from "./queues.js";
 import type { Outcome } from "./outcomes.js";
 import * as say from "./templates.js";
@@ -221,6 +222,11 @@ export function profileView(
       firstName: agent.firstName,
       shortName: say.shortName(agent),
       line: agent.line ?? noLine,
+      department: departmentLabel(agent.account2),
+      departmentTooltip: departmentTooltip(
+        agent.account2,
+        data.settings.departmentNames,
+      ),
       shift: shiftPattern(agent),
       account: agent.account,
       title: agent.title,

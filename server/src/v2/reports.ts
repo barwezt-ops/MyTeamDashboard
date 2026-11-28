@@ -267,6 +267,7 @@ const eventLabel = {
   left: "Left",
   moved: "Moved",
   rejoined: "Rejoined",
+  department: "Department",
 };
 
 /** New hires, leavers, moves and agents MTD marks as dropped. */

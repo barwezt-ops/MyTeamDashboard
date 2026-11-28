@@ -26,20 +26,33 @@ export function rosterChanges(previous: Agent[], incoming: Agent[]) {
                 labelOf(old.tl) !== labelOf(agent.tl))
             ? "moved"
             : null;
-    return type
-      ? [
-          {
-            code: agent.code,
-            type,
-            detail:
-              type === "moved"
-                ? [old?.dtl, old?.tl].filter(Boolean).join(" / ") +
-                  " → " +
-                  [agent.dtl, agent.tl].filter(Boolean).join(" / ")
-                : "",
-          },
-        ]
-      : [];
+    const department =
+      old?.active && agent.active && old.account2 !== agent.account2
+        ? [
+            {
+              code: agent.code,
+              type: "department",
+              detail: (old.account2 || "") + " → " + (agent.account2 || ""),
+            },
+          ]
+        : [];
+    return [
+      ...department,
+      ...(type
+        ? [
+            {
+              code: agent.code,
+              type,
+              detail:
+                type === "moved"
+                  ? [old?.dtl, old?.tl].filter(Boolean).join(" / ") +
+                    " → " +
+                    [agent.dtl, agent.tl].filter(Boolean).join(" / ")
+                  : "",
+            },
+          ]
+        : []),
+    ];
   });
   return { agents, events };
 }

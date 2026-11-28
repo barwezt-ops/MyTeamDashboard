@@ -1,4 +1,5 @@
 // The team table, with each number compared to the same point last cycle.
+import { departmentLabel, departmentTooltip } from "./departments.js";
 import { absenceCounts } from "./absences.js";
 import { attendanceLabel } from "../db/corrections.js";
 import { daysApart } from "./cycle.js";
@@ -48,6 +49,7 @@ const base: Column[] = [
   column("code", "Code", "text"),
   column("teamLeader", "Team Leader", "text"),
   column("line", "Line", "text", shown),
+  column("department", "Department", "text", shown),
   column("account", "Account", "text"),
   column("title", "Title", "text"),
   column("hireDate", "Hire date", "date"),
@@ -141,6 +143,7 @@ export function teamView(data: DashboardData, previous: DashboardData) {
       code: agent.code,
       teamLeader: agent.tl || null,
       line: agent.line ?? noLine,
+      department: departmentLabel(agent.account2),
       account: agent.account || null,
       title: agent.title || null,
       hireDate: agent.hireDate,
@@ -196,6 +199,10 @@ export function teamView(data: DashboardData, previous: DashboardData) {
     return {
       code: agent.code,
       shortName: shortName(agent),
+      departmentTooltip: departmentTooltip(
+        agent.account2,
+        settings.departmentNames,
+      ),
       active: agent.active,
       urgent: agent.flags.some((flag) => flag.severity === "URGENT"),
       values,

@@ -1,3 +1,4 @@
+import { departmentLabel } from "../../../server/src/v2/departments";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -105,7 +106,9 @@ export function CommandPalette({
   ].filter((item) => matches(item.label));
   const people =
     agents.data?.filter((agent) =>
-      matches(`${agent.firstName} ${agent.code}`),
+      matches(
+        `${agent.firstName} ${agent.code} ${agent.account2} ${departmentLabel(agent.account2)}`,
+      ),
     ) ?? [];
   const go = (to: string) => {
     close();

@@ -73,6 +73,7 @@ function Header({
           {[
             ["Code", agent.code],
             ["Line", agent.line],
+            ["Department", agent.department],
             ["Shift", agent.shift],
             ["Account", agent.account],
             ["Team Leader", agent.teamLeader],
@@ -87,7 +88,13 @@ function Header({
           ].map(([label, value]) => (
             <div key={label}>
               <dt>{label}</dt>
-              <dd>{value || "—"}</dd>
+              <dd
+                title={
+                  label === "Department" ? agent.departmentTooltip : undefined
+                }
+              >
+                {value || "—"}
+              </dd>
             </div>
           ))}
         </dl>

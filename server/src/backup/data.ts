@@ -50,7 +50,7 @@ const events = unique(
     id,
     date: day,
     code,
-    type: z.enum(["new", "left", "moved", "rejoined"]),
+    type: z.enum(["new", "left", "moved", "rejoined", "department"]),
     detail: text,
   }),
   (row) => row.id,
