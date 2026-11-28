@@ -84,6 +84,11 @@ export function Settings({
     "daily",
     ...(data.attendancePaste ? (["attendance"] as const) : []),
     ...(qaEnabled ? (["qa"] as const) : []),
+    ...(data.sources.some(
+      (source) => source.job === "breakViolations" && source.enabled,
+    )
+      ? (["breakViolations"] as const)
+      : []),
     "all",
   ];
   const time = (stamp: string | null) =>
@@ -200,7 +205,11 @@ export function Settings({
                 size={15}
                 className={data.running === job ? "spin" : ""}
               />
-              {job === "qa" ? "QA" : job[0].toUpperCase() + job.slice(1)}
+              {job === "qa"
+                ? "QA"
+                : job === "breakViolations"
+                  ? "Breaks & roaming"
+                  : job[0].toUpperCase() + job.slice(1)}
             </button>
           ))}
         </div>

@@ -479,6 +479,7 @@ export function createRoutes(db: Db, config: Config, sync: SyncService) {
         "daily",
         "lineQueue",
         "qa",
+        "breakViolations",
       ];
       const keys = ["master", "schedule", "attendance"] as SourceKey[];
       const date = sync.today();
@@ -535,6 +536,16 @@ export function createRoutes(db: Db, config: Config, sync: SyncService) {
           ]),
         ),
         sources: [
+          ...(config.sources.breakViolations
+            ? [
+                {
+                  job: "breakViolations",
+                  label: "Breaks & roaming",
+                  url: null,
+                  enabled: config.sources.breakViolations.enabled,
+                },
+              ]
+            : []),
           ...keys.map((key) => {
             const source = config.sources[key];
             const url =
@@ -620,12 +631,28 @@ export function createRoutes(db: Db, config: Config, sync: SyncService) {
     endpoint(
       {
         query: z.strictObject({
-          job: z.enum(["roster", "daily", "all", "attendance", "qa"]),
+          job: z.enum([
+            "roster",
+            "daily",
+            "all",
+            "attendance",
+            "qa",
+            "breakViolations",
+          ]),
         }),
       },
       ({ query: { job } }, _req, res) => {
         if (job === "attendance" && !sync.attendancePasteEnabled) {
           res.status(409).json({ error: "Attendance paste sync is disabled" });
+          return;
+        }
+        if (
+          job === "breakViolations" &&
+          !config.sources.breakViolations?.enabled
+        ) {
+          res
+            .status(400)
+            .json({ error: "Breaks & roaming source is disabled" });
           return;
         }
         if (job === "qa" && !sync.qaEnabled) {

@@ -14,6 +14,7 @@ import {
   settingsPatch,
   settingsSchema,
 } from "./settings.js";
+import { incidentEvidenceId } from "./incidents.js";
 import { dashboardData } from "./data.js";
 import { counts, homeView } from "./home.js";
 import { gridView } from "./grid.js";
@@ -314,6 +315,7 @@ export function v2Routes(db: Db, config: Config, today: () => string) {
         .all(body.code) as string[];
       const allowed = new Set([
         ...agent.flags.map((flag) => flag.id),
+        ...agent.incidents.map(incidentEvidenceId),
         ...recorded.map((date) => body.code + "|" + date),
       ]);
       if (body.evidence.some((id) => !allowed.has(id)))

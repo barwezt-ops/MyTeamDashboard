@@ -6,6 +6,10 @@ import { coachingTypes, followUpStates, measures, reasons } from "./choices.js";
 
 const count = z.number().int().positive().nullable().default(null);
 const fields = z.strictObject({
+  excludedFinalStatuses: z
+    .array(z.string().trim().min(1).max(200))
+    .max(100)
+    .default(["Waived"]),
   departmentNames: z
     .record(
       z.string().trim().min(1).max(100),

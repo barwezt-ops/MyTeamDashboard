@@ -1,5 +1,10 @@
 // The Coaching hub: pace, who needs it, prep facts, follow-ups, history and
 // the fairness counts.
+import {
+  countedIncident,
+  incidentLine,
+  incidentEvidenceId,
+} from "./incidents.js";
 import type { DashboardData, V2Agent } from "./data.js";
 import {
   isLate,
@@ -267,6 +272,17 @@ export function prepView(data: DashboardData, code: string) {
           : "exceeded",
       ),
     ),
+    ...(["breaks", "roaming"] as const).map((kind) => {
+      const rows = agent.incidents.filter((row) => row.kind === kind);
+      return section(
+        kind === "breaks" ? "Break violations" : "Roaming",
+        say.plural(
+          rows.filter((row) => countedIncident(row, data.settings)).length,
+          "counted incident",
+        ) + " this cycle.",
+        rows.map((row) => incidentLine(row, data.settings)),
+      );
+    }),
     section(
       "Quality",
       agent.qaAverage !== null
@@ -305,6 +321,10 @@ export function prepView(data: DashboardData, code: string) {
     ),
   ];
   const evidence = [
+    ...agent.incidents.map((row) => ({
+      id: incidentEvidenceId(row),
+      label: incidentLine(row, data.settings),
+    })),
     ...agent.flags
       .filter((flag) => flag.kind !== "pace")
       .map((flag) => ({

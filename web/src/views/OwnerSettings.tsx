@@ -408,6 +408,33 @@ function MprLayout({ settings }: { settings: V2Settings }) {
   );
 }
 
+function ExcludedStatuses({ settings }: { settings: V2Settings }) {
+  const [text, setText] = useState(settings.excludedFinalStatuses.join("\n"));
+  return (
+    <SaveForm
+      title="Excluded final statuses"
+      id="excluded-final-statuses"
+      intro="One final status per line. These incidents remain visible but do not count or raise flags."
+      done="Excluded statuses saved."
+      values={() => ({
+        excludedFinalStatuses: text
+          .split("\n")
+          .map((value) => value.trim())
+          .filter(Boolean),
+      })}
+    >
+      <label>
+        Final statuses not counted
+        <textarea
+          rows={4}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+        />
+      </label>
+    </SaveForm>
+  );
+}
+
 function DepartmentNames({ settings }: { settings: V2Settings }) {
   const [text, setText] = useState(
     Object.entries(settings.departmentNames)
@@ -474,6 +501,7 @@ export function OwnerSettings({
   return (
     <div className="owner-settings">
       <Corrections />
+      <ExcludedStatuses key={key("excludedFinalStatuses")} settings={saved} />
       <DepartmentNames key={key("departmentNames")} settings={saved} />
       <Thresholds
         key={key(...thresholds.map(([field]) => field), "coachingTarget")}

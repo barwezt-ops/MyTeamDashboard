@@ -1,5 +1,6 @@
 // The team table, with each number compared to the same point last cycle.
 import { departmentLabel, departmentTooltip } from "./departments.js";
+import { countedIncident } from "./incidents.js";
 import { absenceCounts } from "./absences.js";
 import { attendanceLabel } from "../db/corrections.js";
 import { daysApart } from "./cycle.js";
@@ -73,6 +74,8 @@ const base: Column[] = [
   column("Sick", "Sick", "number", lowerShown),
   column("Casual", "Casual", "number", lower),
   column("Unpaid", "Unpaid", "number", lower),
+  column("breakViolations", "Break viol.", "number", lowerShown),
+  column("roaming", "Roaming", "number", lowerShown),
   column("breaks", "Breaks Exceeded (Cycle)", "number", lowerShown),
   column("breakMinutes", "Break Time Over (Cycle)", "duration", lower),
   column("mtdMissing", "MTD Missing Hours", "duration"),
@@ -174,6 +177,12 @@ export function teamView(data: DashboardData, previous: DashboardData) {
       missingMinutes: has ? agent.counts.missingMinutes : null,
       ...(has ? absenceCounts(facts) : {}),
       breaks: has ? agent.counts.breakCount : null,
+      breakViolations: agent.incidents.filter(
+        (row) => row.kind === "breaks" && countedIncident(row, settings),
+      ).length,
+      roaming: agent.incidents.filter(
+        (row) => row.kind === "roaming" && countedIncident(row, settings),
+      ).length,
       otMinutes: minutes(mtd?.totalOTHours),
       deductedDays: reported(mtd?.totalDeductedDays),
       qa: agent.qaAverage,

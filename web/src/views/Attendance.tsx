@@ -48,8 +48,8 @@ const cellLabel = (row: Row, cell: Cell) =>
 function Details({ cell }: { cell: Cell }) {
   return (
     <dl className="day-details">
-      {cell.details.map(([label, value]) => (
-        <div key={label}>
+      {cell.details.map(([label, value], index) => (
+        <div key={label + index}>
           <dt>{label}</dt>
           <dd>{value}</dd>
         </div>
@@ -228,7 +228,13 @@ function Table({
                       "grid-cell" + (cell.planned ? " is-planned" : "")
                     }
                     tabIndex={active[0] === r && active[1] === c ? 0 : -1}
-                    aria-label={cellLabel(row, cell)}
+                    title={cell.incidents.join("\n") || undefined}
+                    aria-label={
+                      cellLabel(row, cell) +
+                      (cell.incidents.length
+                        ? ", " + cell.incidents.join("; ")
+                        : "")
+                    }
                     onKeyDown={(event) => move(event, r, c)}
                     onClick={() => {
                       setTip(null);
@@ -247,6 +253,11 @@ function Table({
                     <span aria-hidden="true">
                       <HeatCell status={cell.status} />
                     </span>
+                    {!!cell.incidents.length && (
+                      <i className="incident-marker" aria-hidden="true">
+                        !
+                      </i>
+                    )}
                     {!!cell.late && <i className="mark late" />}
                     {!!cell.missing && <i className="mark missing" />}
                     {cell.correction && (

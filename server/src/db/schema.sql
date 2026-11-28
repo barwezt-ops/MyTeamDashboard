@@ -97,3 +97,17 @@ CREATE TABLE IF NOT EXISTS attendance_corrections (
   note TEXT NOT NULL,
   PRIMARY KEY (code,date)
 );
+
+CREATE TABLE IF NOT EXISTS break_incidents (
+ id TEXT PRIMARY KEY, code TEXT NOT NULL, date TEXT NOT NULL, cycle_start TEXT NOT NULL,
+ shift_start TEXT, shift_end TEXT, break_time TEXT, duration_min INTEGER, type TEXT NOT NULL,
+ action TEXT NOT NULL, cascade_state TEXT NOT NULL CHECK(cascade_state IN ('not cascaded','cascaded','disputed')),
+ feedback_text TEXT NOT NULL DEFAULT '', final_status TEXT NOT NULL, synced_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_break_cycle ON break_incidents(cycle_start,code);
+CREATE TABLE IF NOT EXISTS roaming_incidents (
+ id TEXT PRIMARY KEY, code TEXT NOT NULL, date TEXT NOT NULL, cycle_start TEXT NOT NULL,
+ time TEXT, action TEXT NOT NULL, cascade_state TEXT NOT NULL CHECK(cascade_state IN ('not cascaded','cascaded','disputed')),
+ feedback_text TEXT NOT NULL DEFAULT '', final_status TEXT NOT NULL, synced_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS idx_roaming_cycle ON roaming_incidents(cycle_start,code);

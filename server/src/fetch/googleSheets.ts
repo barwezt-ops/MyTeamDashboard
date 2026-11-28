@@ -283,6 +283,29 @@ export async function fetchGoogleTabRows(
   });
 }
 
+export const incidentColumns = {
+  breaks: {
+    A: "Code",
+    C: "Date",
+    D: "Shift Start",
+    E: "Shift End",
+    F: "Break",
+    G: "Duration",
+    H: "Type of incident",
+    I: "Action",
+    J: "OPS Feedback",
+    K: "Final status",
+  },
+  roaming: {
+    A: "Code",
+    C: "Date",
+    D: "Time CLT",
+    E: "Action",
+    F: "OPS dispute's",
+    G: "Final status",
+  },
+} as const;
+
 export async function fetchGoogleMappedTabRows(
   sheetId: string,
   gid: string,
@@ -290,6 +313,7 @@ export async function fetchGoogleMappedTabRows(
   expectedHeaders: string[],
   dataDir: string,
   request = fetch,
+  incidentKind?: keyof typeof incidentColumns,
 ): Promise<(string | number | boolean)[][]> {
   const { accessToken, refreshToken } = await googleAccessToken(
     dataDir,
@@ -327,7 +351,12 @@ export async function fetchGoogleMappedTabRows(
   const tab = metaBody?.sheets?.find(
     (s) => String(s.properties?.sheetId ?? "") === gid,
   )?.properties?.title;
-  if (!tab) throw new SourceAccessError("Could not find tab gid " + gid + ".");
+  if (!tab)
+    throw new SourceAccessError(
+      incidentKind
+        ? "Break source tab not found"
+        : "Could not find tab gid " + gid + ".",
+    );
   const qualified = (range: string) =>
     "'" + tab.replaceAll("'", "''") + "'!" + range;
 
@@ -369,17 +398,41 @@ export async function fetchGoogleMappedTabRows(
       "Possible patient or caller data in QA headers. Stop and review the source.",
     );
 
+  if (
+    incidentKind &&
+    (headerRows !== 1 ||
+      JSON.stringify(expectedHeaders) !==
+        JSON.stringify(Object.values(incidentColumns[incidentKind])))
+  )
+    throw new SourceAccessError("Invalid break source mapping");
   const indices: number[] = [];
   for (const expected of expectedHeaders) {
     const hits = headerRow.flatMap((value, i) =>
       labelOf(value) === labelOf(expected) ? [i] : [],
     );
+    const fixed = incidentKind
+      ? Object.entries(incidentColumns[incidentKind]).find(
+          ([, name]) => name === expected,
+        )
+      : undefined;
+    const exception =
+      (incidentKind === "breaks" && expected === "OPS Feedback") ||
+      (incidentKind === "roaming" && expected === "OPS dispute's");
     if (
       hits.length !== 1 ||
-      refusedHeader(expected) ||
-      refusedHeader(headerRow[hits[0]] ?? "")
+      (/^(ops feedback|ops dispute's)$/i.test(expected.trim()) && !exception) ||
+      (fixed &&
+        (hits[0] !== indexOf(fixed[0]) ||
+          (headerRow[hits[0]] ?? "").trim().toLowerCase() !==
+            expected.toLowerCase())) ||
+      (!exception &&
+        (refusedHeader(expected) || refusedHeader(headerRow[hits[0]] ?? "")))
     )
-      throw new SourceAccessError("Approved QA header is missing or refused");
+      throw new SourceAccessError(
+        incidentKind
+          ? "BREAK_SOURCE_HEADER_MISMATCH:" + fixed![0]
+          : "Approved QA header is missing or refused",
+      );
     indices.push(hits[0]);
   }
   const sorted = [...new Set(indices)].sort((a, b) => a - b);

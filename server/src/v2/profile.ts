@@ -7,6 +7,7 @@ import { daysApart } from "./cycle.js";
 import type { DashboardData, V2Agent } from "./data.js";
 import { gridCells, cycleLabel } from "./grid.js";
 import { departmentLabel, departmentTooltip } from "./departments.js";
+import { incidentLine, countedIncident } from "./incidents.js";
 import { noLine } from "./queues.js";
 import type { Outcome } from "./outcomes.js";
 import * as say from "./templates.js";
@@ -237,8 +238,17 @@ export function profileView(
       status:
         (mtd?.status as string) || (agent.active ? "Active" : "Left the team"),
     },
+    incidents: agent.incidents.map((row) => ({
+      id: row.kind + row.id,
+      line: incidentLine(row, data.settings),
+      disputed:
+        row.cascade_state === "disputed"
+          ? "Dispute sent · awaiting final status: " + row.feedback_text
+          : null,
+      counted: countedIncident(row, data.settings),
+    })),
     scorecard,
-    calendar: gridCells(agent, today),
+    calendar: gridCells(agent, today, data.settings.excludedFinalStatuses),
     next7: agent.next14.slice(0, 7).map((day) => ({
       date: day.date,
       plan: day.schedule?.shiftStart
