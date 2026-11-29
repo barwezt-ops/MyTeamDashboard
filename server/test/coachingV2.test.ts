@@ -124,3 +124,200 @@ it("counts only owner-entered coachings, both app and outside; QA never counts",
       .whatHappened,
   ).toBe("Logged outside the app");
 });
+
+import { coachingFacts, prepView } from "../src/v2/coaching.js";
+import {
+  coachingLists,
+  topicMeasure,
+  topicReason,
+  removeFact,
+  followUpPrefill,
+  followUpDate,
+} from "../src/v2/coachingTemplate.js";
+import {
+  readSettings,
+  saveSettings,
+  settingsSchema,
+} from "../src/v2/settings.js";
+
+it("uses all exact B3 fact formats, zero counts and counted-only incident dates", () => {
+  const data = dashboardData(db, teamConfig(), TEAM_TODAY);
+  const agent = data.agents.find((a) => a.code === "99101")!;
+  const base = agent.calendar.flatMap((d) =>
+    d.attendance ? [d.attendance] : [],
+  )[0];
+  agent.calendar = [
+    {
+      date: "2026-11-22",
+      schedule: null,
+      attendance: {
+        ...base,
+        date: "2026-11-22",
+        status: "Present",
+        raw: "Present",
+        late: 65,
+        missing: 70,
+        breakExceeded: true,
+        breakMinutes: 12,
+        absence: null,
+      },
+    },
+    {
+      date: "2026-11-25",
+      schedule: null,
+      attendance: {
+        ...base,
+        date: "2026-11-25",
+        status: "UPL",
+        raw: "UPL",
+        late: 0,
+        missing: 0,
+        breakExceeded: false,
+        breakMinutes: null,
+        absence: null,
+      },
+    },
+    {
+      date: "2026-11-26",
+      schedule: null,
+      attendance: {
+        ...base,
+        date: "2026-11-26",
+        status: "Absent",
+        raw: "NCNS",
+        late: 0,
+        missing: 0,
+        breakExceeded: false,
+        breakMinutes: null,
+        absence: "NCNS",
+      },
+    },
+  ] as typeof agent.calendar;
+  const incident = {
+    id: 99001,
+    code: agent.code,
+    date: "2026-11-22",
+    cycle_start: data.cycle.from,
+    start_time: null,
+    end_time: null,
+    duration: null,
+    action: "",
+    final_status: "",
+    cascade_state: "cascaded",
+    feedback_text: null,
+  };
+  agent.incidents = [
+    { ...incident, kind: "breaks" },
+    { ...incident, id: 99002, date: "2026-11-25", kind: "breaks" },
+    {
+      ...incident,
+      id: 99003,
+      date: "2026-11-26",
+      kind: "breaks",
+      final_status: "Waived",
+    },
+    { ...incident, id: 99004, kind: "roaming" },
+  ] as typeof agent.incidents;
+  agent.qaAverage = 92.5;
+  agent.priorQaAverage = 90;
+  const facts = coachingFacts(data, agent);
+  expect(facts).toEqual({
+    facts: {
+      Punctuality:
+        "Punctuality. 1 late incidents (1:05 total lateness) this cycle.",
+      "Missing time": "Missing time. 1:10 total missing this cycle.",
+      "Break exceeding":
+        "Break exceeding. Exceeded on 1 days (12 min over in total) this cycle.",
+      "Break violation (first/last 30 min)":
+        "Break violations. 2 this cycle: 22 Nov, 25 Nov.",
+      "Roaming without break": "Roaming without break. 1 this cycle: 22 Nov.",
+      "Absence / NCNS": "Absence. 1 UPL, 1 NCNS this cycle.",
+    },
+    qaFact: "QA average 92.5% this cycle (last cycle 90.0%).",
+    suggestedTopics: coachingLists.couldBeBetter.slice(0, 6),
+  });
+  agent.calendar = [];
+  agent.incidents = [];
+  agent.qaAverage = null;
+  const zero = coachingFacts(data, agent);
+  expect(Object.values(zero.facts)).toEqual(
+    coachingLists.couldBeBetter.slice(0, 6).map((t) => t + "."),
+  );
+  expect(zero.suggestedTopics).toEqual([]);
+  expect(zero.qaFact).toBeNull();
+});
+it("reuses effective corrected/waived days for facts and prep preselection", () => {
+  const data = dashboardData(db, teamConfig(), TEAM_TODAY);
+  const a = data.agents.find((a) => a.code === "99101")!;
+  const existing = a.calendar.flatMap((d) =>
+    d.attendance ? [d.attendance] : [],
+  )[0];
+  a.calendar = [
+    {
+      date: existing.date,
+      schedule: null,
+      attendance: {
+        ...existing,
+        late: 0,
+        missing: 0,
+        breakExceeded: false,
+        absence: null,
+        status: "PTO",
+        raw: "NCNS",
+        wfmLate: 20,
+        wfmMissing: 30,
+      },
+    },
+  ] as typeof a.calendar;
+  a.incidents = [];
+  expect(coachingFacts(data, a).suggestedTopics).toEqual([]);
+  expect(prepView(data, a.code)!.facts).toEqual(coachingFacts(data, a).facts);
+});
+it("preserves edited facts, sets only known reason/measure defaults and formats follow-up", () => {
+  expect(removeFact("Punctuality.\nEdited fact", "Punctuality.")).toBe(
+    "Edited fact",
+  );
+  expect(removeFact("Punctuality. Edited by owner", "Punctuality.")).toBe(
+    "Punctuality. Edited by owner",
+  );
+  expect(
+    [
+      "Punctuality",
+      "Missing time",
+      "Break exceeding",
+      "Ownership",
+      "Custom",
+    ].map(topicMeasure),
+  ).toEqual(["lateness", "missing", "breaks", null, null]);
+  expect(coachingLists.couldBeBetter.map(topicReason)).toEqual([
+    "attendance",
+    "attendance",
+    "attendance",
+    "attendance",
+    "attendance",
+    "attendance",
+    "quality",
+    "quality",
+    "quality",
+    "behaviour",
+    "behaviour",
+  ]);
+  expect(topicReason("Custom")).toBeNull();
+  expect(followUpDate("2026-11-29", 7)).toBe("2026-12-06");
+  expect(followUpPrefill("2026-11-22", "First; Second")).toBe(
+    "This is a follow-up to our coaching on 11/22/2026, where the goal was: First; Second.",
+  );
+});
+it("saves and reloads all six lists and followUpDays, including empty lists", () => {
+  expect(settingsSchema.parse({}).coachingLists).toEqual(coachingLists);
+  expect(settingsSchema.parse({}).followUpDays).toBe(7);
+  const value = settingsSchema.parse({
+    coachingLists: { ...coachingLists, couldBeBetter: ["Custom"], support: [] },
+    followUpDays: 11,
+  });
+  saveSettings(db, value);
+  expect(readSettings(db)).toEqual(value);
+  expect(
+    settingsSchema.safeParse({ ...value, followUpDays: 1.5 }).success,
+  ).toBe(false);
+});

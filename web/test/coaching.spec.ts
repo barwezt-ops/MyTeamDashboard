@@ -33,14 +33,33 @@ test("coaching hub: overview, prep, log, follow-ups, history and fairness", asyn
   await page.getByRole("button", { name: "Log this coaching" }).click();
   await expect(page.getByLabel("Agent", { exact: true })).toHaveValue("99101");
   await reviewScreen(page, info, "phase-6-coaching-log");
-  await page.getByLabel("What happened").fill("Synthetic coaching facts");
-  await page.getByLabel("What was said").fill("Synthetic conversation");
-  await page.getByLabel("Agreed next step").fill("Synthetic next step");
+  await expect(
+    page.getByLabel("What could be better", { exact: true }),
+  ).toContainText("");
+  await expect(
+    page.getByLabel("What could be better", { exact: true }),
+  ).toHaveValue(/Punctuality. 4 late incidents/);
+  await page
+    .getByLabel("What could be better", { exact: true })
+    .fill("Synthetic coaching facts");
+  await page
+    .getByLabel("What went well", { exact: true })
+    .fill("Synthetic conversation");
+  await page
+    .getByRole("button", { name: "Add action item", exact: true })
+    .click();
+  await page
+    .getByLabel("Action item 1", { exact: true })
+    .fill("Synthetic next step");
+  await page
+    .getByRole("checkbox", { name: "attendance", exact: true })
+    .uncheck();
   await page.getByRole("button", { name: "Save coaching" }).click();
   await expect(page.getByRole("alert")).toContainText("at least one reason");
   await page.getByRole("checkbox", { name: "attendance" }).check();
   await page.getByRole("checkbox", { name: /^25 Nov: late 16m/ }).check();
   await page.getByLabel("Measure the next step by").selectOption("lateness");
+  await page.getByLabel("Most allowed until the follow-up").fill("");
   await page.getByRole("button", { name: "Save coaching" }).click();
   await expect(page.getByRole("alert")).toContainText("limit and a follow-up");
   await page.getByLabel("Follow-up date").fill("2026-12-03");

@@ -315,3 +315,46 @@ it("names the team agents whose MTD and daily rows disagree", async () => {
   run(1, []);
   expect((await status()).mtdMismatch).toEqual([]);
 });
+
+it("creates and edits owner template details and refuses other-team edits", async () => {
+  const body = {
+    code: "99001",
+    date: "2026-11-20",
+    type: "corrective",
+    reasons: ["attendance"],
+    evidence: [],
+    whatHappened: "Synthetic",
+    whatWasSaid: "",
+    nextStep: "Synthetic",
+    followUpDate: null,
+    acknowledged: false,
+    couldBeBetter: "Synthetic fact",
+    wentWell: "Ownership",
+    actionItems: ["First", "Second"],
+    support: "SME session",
+  };
+  const created = await request("POST", "/coachings", body);
+  expect(created.status).toBe(201);
+  const { id } = await created.json();
+  expect(
+    (
+      await request("PATCH", "/coachings/" + id, {
+        ...body,
+        couldBeBetter: "Updated fact",
+        actionItems: ["Updated step"],
+      })
+    ).status,
+  ).toBe(200);
+  expect(
+    db.prepare("SELECT * FROM coachings WHERE id=?").get(id),
+  ).toMatchObject({
+    what_happened: "Updated fact",
+    next_step: "Updated step",
+    updated_at: expect.any(String),
+  });
+  expect(
+    (await request("PATCH", "/coachings/" + id, { ...body, code: "99003" }))
+      .status,
+  ).toBe(404);
+  db.prepare("DELETE FROM coachings WHERE id=?").run(id);
+});

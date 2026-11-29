@@ -4,6 +4,8 @@ import { z } from "zod";
 import type { Db } from "../db/db.js";
 import { coachingTypes, followUpStates, measures, reasons } from "./choices.js";
 
+import { coachingLists } from "./coachingTemplate.js";
+
 const count = z.number().int().positive().nullable().default(null);
 const fields = z.strictObject({
   excludedFinalStatuses: z
@@ -32,6 +34,35 @@ const fields = z.strictObject({
   absentDays: count,
   qaBelow: z.number().min(0).max(100).nullable().default(null),
   noQaDays: count,
+  coachingLists: z
+    .strictObject({
+      objective: z
+        .array(z.string().trim().min(1).max(200))
+        .max(100)
+        .default(coachingLists.objective),
+      couldBeBetter: z
+        .array(z.string().trim().min(1).max(200))
+        .max(100)
+        .default(coachingLists.couldBeBetter),
+      wentWell: z
+        .array(z.string().trim().min(1).max(200))
+        .max(100)
+        .default(coachingLists.wentWell),
+      actionItems: z
+        .array(z.string().trim().min(1).max(10000))
+        .max(100)
+        .default(coachingLists.actionItems),
+      support: z
+        .array(z.string().trim().min(1).max(10000))
+        .max(100)
+        .default(coachingLists.support),
+      expectations: z
+        .array(z.string().trim().min(1).max(10000))
+        .max(100)
+        .default(coachingLists.expectations),
+    })
+    .default(coachingLists),
+  followUpDays: z.number().int().min(0).max(365).default(7),
   coachingTarget: z.number().int().min(1).max(31).default(2),
   staffing: z
     .record(z.string().min(1).max(100), z.number().int().nonnegative())

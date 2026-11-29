@@ -487,6 +487,74 @@ function DepartmentNames({ settings }: { settings: V2Settings }) {
   );
 }
 
+function CoachingSettings({ settings }: { settings: V2Settings }) {
+  const [lists, setLists] = useState(() =>
+    Object.fromEntries(
+      Object.entries(settings.coachingLists).map(([key, values]) => [
+        key,
+        values.join("\n"),
+      ]),
+    ),
+  );
+  const [days, setDays] = useState(settings.followUpDays);
+  return (
+    <SaveForm
+      title="Coaching lists"
+      id="coaching-lists"
+      done="Coaching lists saved."
+      values={() => ({
+        coachingLists: Object.fromEntries(
+          Object.entries(lists).map(([key, value]) => [
+            key,
+            value
+              .split("\n")
+              .map((v) => v.trim())
+              .filter(Boolean),
+          ]),
+        ) as V2Settings["coachingLists"],
+        followUpDays: days,
+      })}
+    >
+      {Object.entries(lists).map(([key, value]) => (
+        <label key={key}>
+          {
+            (
+              {
+                objective: "Objective",
+                couldBeBetter: "What could be better",
+                wentWell: "What went well",
+                actionItems: "Action items",
+                support: "Support needed",
+                expectations: "Expectations",
+              } as Record<string, string>
+            )[key]
+          }
+          <textarea
+            value={value}
+            onChange={(e) =>
+              setLists((old) => ({ ...old, [key]: e.target.value }))
+            }
+          />
+          <small className="quiet">
+            One item per line. No patient details.
+          </small>
+        </label>
+      ))}
+      <label>
+        Follow-up days
+        <input
+          type="number"
+          min={0}
+          max={365}
+          step={1}
+          value={days}
+          onChange={(e) => setDays(Number(e.target.value))}
+        />
+      </label>
+    </SaveForm>
+  );
+}
+
 export function OwnerSettings({
   configHours,
 }: {
@@ -514,6 +582,10 @@ export function OwnerSettings({
     JSON.stringify(fields.map((field) => [field, saved[field]]));
   return (
     <div className="owner-settings">
+      <CoachingSettings
+        key={key("coachingLists", "followUpDays")}
+        settings={saved}
+      />
       <Corrections />
       <ExcludedStatuses key={key("excludedFinalStatuses")} settings={saved} />
       <DepartmentNames key={key("departmentNames")} settings={saved} />

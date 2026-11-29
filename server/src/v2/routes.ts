@@ -301,9 +301,16 @@ export function v2Routes(db: Db, config: Config, today: () => string) {
     }),
   );
 
-  router.post(
-    "/coachings",
-    endpoint({ body: coachingSchema }, ({ body }, _req, res) => {
+  const coachingWrite = endpoint(
+    { params: z.strictObject({ id: noteId.optional() }), body: coachingSchema },
+    ({ params, body }, _req, res) => {
+      if (params.id) {
+        const row = db
+          .prepare("SELECT code FROM coachings WHERE id=?")
+          .get(params.id) as { code: string } | undefined;
+        if (!row || row.code !== body.code || !own(row.code))
+          return notFound(res, "Coaching");
+      }
       if (!own(body.code)) return notFound(res, "Agent in your team");
       if (body.date > today())
         return refuse(res, "Coaching date cannot be in the future");
@@ -324,10 +331,12 @@ export function v2Routes(db: Db, config: Config, today: () => string) {
           res,
           "Linked evidence must belong to this agent's recorded facts",
         );
-      const id = saveCoaching(db, body);
-      res.status(201).json({ id });
-    }),
+      const id = saveCoaching(db, body, params.id);
+      res.status(params.id ? 200 : 201).json({ id });
+    },
   );
+  router.post("/coachings", coachingWrite);
+  router.patch("/coachings/:id", coachingWrite);
   router.patch(
     "/followups/:id",
     endpoint(
