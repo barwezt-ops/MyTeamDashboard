@@ -1,3 +1,4 @@
+import { saveCoaching } from "./coachingRecords.js";
 // V2 read model and owner-entered records. Notes and coaching text are private:
 // they are never logged and only leave through the backup the owner downloads.
 import { Router, type Response } from "express";
@@ -323,31 +324,7 @@ export function v2Routes(db: Db, config: Config, today: () => string) {
           res,
           "Linked evidence must belong to this agent's recorded facts",
         );
-      const id = db.transaction(() => {
-        const result = db
-          .prepare(
-            "INSERT INTO coachings(code,date,type,reasons,evidence,what_happened,what_was_said,next_step,acknowledged,measure,target,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-          )
-          .run(
-            body.code,
-            body.date,
-            body.type,
-            JSON.stringify(body.reasons),
-            JSON.stringify(body.evidence),
-            body.whatHappened,
-            body.whatWasSaid,
-            body.nextStep,
-            Number(body.acknowledged),
-            body.measure,
-            body.target,
-            new Date().toISOString(),
-          );
-        if (body.followUpDate)
-          db.prepare(
-            "INSERT INTO coaching_followups(coaching_id,code,date) VALUES (?,?,?)",
-          ).run(result.lastInsertRowid, body.code, body.followUpDate);
-        return Number(result.lastInsertRowid);
-      })();
+      const id = saveCoaching(db, body);
       res.status(201).json({ id });
     }),
   );

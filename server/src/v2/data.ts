@@ -42,6 +42,15 @@ export type CoachingRow = {
   measure: string;
   target: number | null;
   created_at: string;
+  objective: string | null;
+  went_well: string | null;
+  could_be_better: string | null;
+  action_items: string | null;
+  support: string | null;
+  expectations: string | null;
+  topics: string | null;
+  source: "app" | "outside";
+  updated_at: string | null;
 };
 export type FollowUp = {
   id: number;
@@ -197,6 +206,7 @@ export function dashboardData(
 
     const coaching = coachingsFor(code);
     const followUps = followUpsFor(code);
+    // Only owner-entered coachings (app or outside) count. QA sessions never feed this KPI.
     const done = coaching.filter((row) => within(row.date, cycle)).length;
     const expected = expectedCoachings(
       settings.coachingTarget,

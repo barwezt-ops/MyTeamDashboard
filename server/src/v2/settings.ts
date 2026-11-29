@@ -110,6 +110,22 @@ export const coachingSchema = z
       .array(z.string().max(300))
       .max(100)
       .refine(unique, "Duplicate evidence"),
+    objective: z.string().max(200).nullable().optional(),
+    wentWell: z.string().max(10000).nullable().optional(),
+    couldBeBetter: z.string().max(10000).nullable().optional(),
+    actionItems: z
+      .array(z.string().trim().min(1).max(10000))
+      .max(100)
+      .nullable()
+      .optional(),
+    support: z.string().max(10000).nullable().optional(),
+    expectations: z.string().max(10000).nullable().optional(),
+    topics: z
+      .array(z.string().trim().min(1).max(200))
+      .max(100)
+      .nullable()
+      .optional(),
+    source: z.enum(["app", "outside"]).default("app"),
     whatHappened: z.string().trim().min(1).max(10000),
     whatWasSaid: z.string().max(10000),
     nextStep: z.string().trim().min(1).max(10000),
