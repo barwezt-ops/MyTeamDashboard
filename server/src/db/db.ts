@@ -57,6 +57,21 @@ export function openDb(directory: string): Db {
     // The paste tables are additive. Keep v2 readable by the prior Windows release on rollback.
     db.transaction(() => {
       if (version === 1) migrateD5(db);
+      const rosterSql = db
+        .prepare(
+          "SELECT sql FROM sqlite_master WHERE type='table' AND name='roster_events'",
+        )
+        .pluck()
+        .get() as string | undefined;
+      if (rosterSql && !rosterSql.includes("'department'")) {
+        db.exec(
+          "ALTER TABLE roster_events RENAME TO roster_events_before_departments",
+        );
+        db.exec(rosterSql.replace("'rejoined'", "'rejoined','department'"));
+        db.exec(
+          "INSERT INTO roster_events SELECT * FROM roster_events_before_departments; DROP TABLE roster_events_before_departments",
+        );
+      }
       db.exec(readFileSync(new URL("./schema.sql", import.meta.url), "utf8"));
       if (
         !db

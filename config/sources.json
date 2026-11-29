@@ -99,6 +99,13 @@
       "tab": "",
       "mode": "export",
       "headerRows": 1
+    },
+    "breakViolations": {
+      "enabled": false,
+      "access": "google",
+      "sheetId": "",
+      "breaksGid": "",
+      "roamingGid": ""
     }
   },
   "statusMap": {

@@ -182,10 +182,14 @@ try {
     if (
       dryRun
         ? job !== "attendance"
-        : job !== "roster" && job !== "daily" && job !== "all" && job !== "qa"
+        : job !== "roster" &&
+          job !== "daily" &&
+          job !== "all" &&
+          job !== "qa" &&
+          job !== "breakViolations"
     )
       throw new Error(
-        "Pass --job=roster, --job=daily, --job=all, --job=qa, or --job=attendance --dry-run",
+        "Pass --job=roster, --job=daily, --job=all, --job=qa, --job=breakViolations, or --job=attendance --dry-run",
       );
     const env = readEnv();
     const config = loadConfig(undefined, env.SOURCE_MODE);
@@ -216,7 +220,8 @@ try {
         job === "roster" ||
         job === "daily" ||
         job === "all" ||
-        job === "qa"
+        job === "qa" ||
+        job === "breakViolations"
       ) {
         if (!(await sync.start(job))) process.exitCode = 1;
       }

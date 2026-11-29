@@ -1,3 +1,4 @@
+import { seedIncidents } from "../../fixtures/incidents.js";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
 import bcrypt from "bcrypt";
@@ -60,6 +61,25 @@ createApp(
   createSync(teamDb, team, "fixture", () => new Date(TEAM_NOW)),
 ).listen(3212, "127.0.0.1");
 
+// Separate synthetic incident app keeps existing screenshots and counts stable.
+const incidentDb = openDb(":memory:");
+seedTeam(incidentDb);
+seedIncidents(incidentDb);
+const incidentConfig = teamConfig();
+incidentConfig.sources.breakViolations = {
+  enabled: true,
+  access: "google",
+  sheetId: "FakeIncidentFeed",
+  breaksGid: "999002",
+  roamingGid: "999003",
+};
+createApp(
+  readEnv(),
+  incidentConfig,
+  incidentDb,
+  createSync(incidentDb, incidentConfig, "fixture", () => new Date(TEAM_NOW)),
+).listen(3214, "127.0.0.1");
+
 // Each V2 screen test starts from the same synthetic data.
 const correctionsDb = openDb(":memory:");
 seedTeam(correctionsDb);
@@ -87,6 +107,10 @@ createServer((request, response) => {
         "INSERT INTO attendance_sheet_comments VALUES ('99103','2026-11-25','Waive lateness and missing',NULL,NULL,1)",
       )
       .run();
+  }
+  if (request.method === "POST" && request.url === "/incidents-fixture") {
+    resetTeam(incidentDb);
+    seedIncidents(incidentDb);
   }
   if (request.method === "POST" && request.url === "/reset") resetTeam(teamDb);
   if (request.method === "POST" && request.url === "/corrections-fixture") {

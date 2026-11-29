@@ -66,6 +66,31 @@ export function freshness(status: SyncStatus, now = Date.now()) {
     parts.push(qa ? `QA synced ${age(qa, now)}` : "QA not synced yet");
     if (!qa) stale = true;
   } else parts.push("QA not connected");
+  if (
+    status.sources.some(
+      (source) => source.job === "breakViolations" && source.enabled,
+    )
+  ) {
+    const last = status.jobs.breakViolations?.lastSuccessAt;
+    parts.push(
+      last
+        ? "Breaks & roaming synced " + age(last, now)
+        : "Breaks & roaming not synced yet",
+    );
+    if (!last) stale = true;
+    const warnings =
+      status.jobs.breakViolations?.lastRun?.warnings.filter(
+        (warning) => !warning.startsWith("INFO:"),
+      ) ?? [];
+    if (warnings.length) {
+      parts.push(
+        "Breaks & roaming: " +
+          warnings.length +
+          " source warnings (see Settings)",
+      );
+      stale = true;
+    }
+  }
   const roster = status.jobs.roster?.lastSuccessAt;
   if (!roster) {
     parts.unshift("Awaiting first sync");

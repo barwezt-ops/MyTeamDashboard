@@ -155,6 +155,22 @@ export const configSchema = z
           "Queue source needs a sheet and tab ID before enabling",
         )
         .optional(),
+      breakViolations: z
+        .strictObject({
+          enabled: z.boolean().default(false),
+          access: z.literal("google").default("google"),
+          sheetId: z
+            .string()
+            .regex(/^[A-Za-z0-9_-]*$/)
+            .default(""),
+          breaksGid: z.string().regex(/^\d*$/).default(""),
+          roamingGid: z.string().regex(/^\d*$/).default(""),
+        })
+        .refine(
+          (s) => !s.enabled || !!(s.sheetId && s.breaksGid && s.roamingGid),
+          "Break violations need a sheet and both tab IDs before enabling",
+        )
+        .optional(),
       qa: source
         .extend({
           access: z.enum(["public", "google"]).default("public"),

@@ -24,6 +24,7 @@ import {
 import { stepOutcome } from "./outcomes.js";
 import { breakStreak, findPatterns } from "./patterns.js";
 import { plannedDay, type LineHistory } from "./sources.js";
+import { readIncidents, incidentCandidates } from "./incidents.js";
 import { readSettings } from "./settings.js";
 import { attendanceLabel } from "../db/corrections.js";
 
@@ -141,10 +142,14 @@ export function dashboardData(
         )
       : [],
   );
+  const incidentsFor = groupByCode(readIncidents(db));
   const qaConnected = !!config.sources.qa?.enabled;
 
   const agents = mine.map((agent) => {
     const { code } = agent;
+    const incidents = incidentsFor(code).filter((row) =>
+      within(row.date, cycle),
+    );
     const days = attendanceFor(code).map((row) =>
       dayFacts(
         row,
@@ -249,24 +254,27 @@ export function dashboardData(
     const explained = current.filter(
       (day) => day.correction?.state === "explained",
     );
-    const actionable = candidateFlags({
-      ...flagInput,
-      cycle: unexplained(current),
-      days: unexplained(days),
-      counts: {
-        ...counts,
-        lateCount: Math.max(
-          0,
-          counts.lateCount - explained.filter(isLate).length,
-        ),
-        lateMinutes: Math.max(0, counts.lateMinutes - sum(explained, "late")),
-        missingMinutes: Math.max(
-          0,
-          counts.missingMinutes - sum(explained, "missing"),
-        ),
-      },
-      patterns: findPatterns(unexplained(days), unexplained(current), isOff),
-    });
+    const actionable = [
+      ...incidentCandidates(incidents, settings),
+      ...candidateFlags({
+        ...flagInput,
+        cycle: unexplained(current),
+        days: unexplained(days),
+        counts: {
+          ...counts,
+          lateCount: Math.max(
+            0,
+            counts.lateCount - explained.filter(isLate).length,
+          ),
+          lateMinutes: Math.max(0, counts.lateMinutes - sum(explained, "late")),
+          missingMinutes: Math.max(
+            0,
+            counts.missingMinutes - sum(explained, "missing"),
+          ),
+        },
+        patterns: findPatterns(unexplained(days), unexplained(current), isOff),
+      }),
+    ];
     const explainedFlags = candidateFlags(flagInput).filter(
       (flag) => !actionable.some((item) => item.kind === flag.kind),
     );
@@ -322,6 +330,7 @@ export function dashboardData(
         ? (JSON.parse(lines.at(-1)!.template) as string[])
         : null,
       counts,
+      incidents,
       calendar,
       next14: datesBetween(today, plusDays(today, 13)).map((date) => ({
         date,

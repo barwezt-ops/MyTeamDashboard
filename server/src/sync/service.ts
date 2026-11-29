@@ -1,3 +1,4 @@
+import { syncIncidents } from "../v2/incidents.js";
 import { readSettings } from "../v2/settings.js";
 import { syncQueues, syncQa } from "../v2/sources.js";
 import type { Config, SourceKey } from "../config.js";
@@ -250,6 +251,13 @@ export function createSync(
           (await attendance(date, range)) &&
           (await rules(date, range))
         );
+      if (job === "breakViolations")
+        return (
+          !!config.sources.breakViolations?.enabled &&
+          (await runner.runStep("breakViolations", () =>
+            syncIncidents(db, config, dataDir, now()),
+          ))
+        );
       if (job === "qa")
         return (
           !!config.sources.qa?.enabled &&
@@ -289,6 +297,11 @@ export function createSync(
       ok =
         (await runner.runStep("qa", () =>
           syncQa(db, config, mode, now(), dataDir),
+        )) && ok;
+    if (config.sources.breakViolations?.enabled)
+      ok =
+        (await runner.runStep("breakViolations", () =>
+          syncIncidents(db, config, dataDir, now()),
         )) && ok;
     return ok;
   }

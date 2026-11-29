@@ -73,6 +73,7 @@ function Header({
           {[
             ["Code", agent.code],
             ["Line", agent.line],
+            ["Department", agent.department],
             ["Shift", agent.shift],
             ["Account", agent.account],
             ["Team Leader", agent.teamLeader],
@@ -87,7 +88,13 @@ function Header({
           ].map(([label, value]) => (
             <div key={label}>
               <dt>{label}</dt>
-              <dd>{value || "—"}</dd>
+              <dd
+                title={
+                  label === "Department" ? agent.departmentTooltip : undefined
+                }
+              >
+                {value || "—"}
+              </dd>
             </div>
           ))}
         </dl>
@@ -140,6 +147,28 @@ function Header({
   );
 }
 
+function Incidents({ view }: { view: Profile }) {
+  return (
+    <Section
+      title="Breaks & roaming"
+      action={<span className="panel-note">{view.cycleLabel}</span>}
+    >
+      {view.incidents.length ? (
+        <ul className="facts">
+          {view.incidents.map((row) => (
+            <li key={row.id}>
+              <p>{row.line}</p>
+              {row.disputed && <p className="quiet">{row.disputed}</p>}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Empty>No incidents recorded for this cycle.</Empty>
+      )}
+    </Section>
+  );
+}
+
 function Calendar({ view }: { view: Profile }) {
   const [chosen, setChosen] = useState("");
   const day = view.calendar.find((cell) => cell.date === chosen);
@@ -155,6 +184,7 @@ function Calendar({ view }: { view: Profile }) {
               <button
                 type="button"
                 className={cell.planned ? "grid-cell is-planned" : "grid-cell"}
+                title={cell.incidents.join("\n") || undefined}
                 aria-pressed={chosen === cell.date}
                 aria-label={`${shortDate(cell.date)}: ${cell.planned ? "planned " : ""}${cell.correction ? cell.label : (cell.status ?? "No record")}`}
                 onClick={() => setChosen(chosen === cell.date ? "" : cell.date)}
@@ -162,6 +192,11 @@ function Calendar({ view }: { view: Profile }) {
                 <span aria-hidden="true">
                   <HeatCell status={cell.status} />
                 </span>
+                {!!cell.incidents.length && (
+                  <i className="incident-marker" aria-hidden="true">
+                    !
+                  </i>
+                )}
                 {!!cell.late && <i className="mark late" />}
                 {!!cell.missing && <i className="mark missing" />}
               </button>
@@ -173,8 +208,8 @@ function Calendar({ view }: { view: Profile }) {
           <div className="day-card" role="status">
             <strong>{shortDate(day.date)}</strong>
             <dl className="day-details">
-              {day.details.map(([label, value]) => (
-                <div key={label}>
+              {day.details.map(([label, value], index) => (
+                <div key={label + index}>
                   <dt>{label}</dt>
                   <dd>{value}</dd>
                 </div>
@@ -457,6 +492,7 @@ function Details({ view, drawer }: { view: Profile; drawer: boolean }) {
         </dl>
       </Section>
       <Calendar view={view} />
+      <Incidents view={view} />
       <Section title="Last 6 cycles">
         <div className="trend-grid">
           <BarSeries

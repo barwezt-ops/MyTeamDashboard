@@ -80,7 +80,9 @@ function Table({ view }: { view: Team }) {
         (row) =>
           (!settings.line || row.values.line === settings.line) &&
           (!settings.flagged || Number(row.values.flags) > 0) &&
-          `${row.values.name} ${row.code}`.toLowerCase().includes(wanted),
+          `${row.values.name} ${row.code} ${row.values.department}`
+            .toLowerCase()
+            .includes(wanted),
       )
       .sort((a, b) => {
         const left = a.values[settings.sort];
@@ -135,7 +137,7 @@ function Table({ view }: { view: Team }) {
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Name or code"
+            placeholder="Name, code or department"
           />
         </label>
         <label>
@@ -328,6 +330,11 @@ function Table({ view }: { view: Team }) {
                     ) : (
                       <td
                         key={column.key}
+                        title={
+                          column.key === "department"
+                            ? row.departmentTooltip
+                            : undefined
+                        }
                         className={column.kind === "text" ? "" : "numeric mono"}
                       >
                         {text(column, row.values[column.key])}

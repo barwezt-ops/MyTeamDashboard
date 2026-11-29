@@ -1,3 +1,8 @@
+import {
+  incidentBackupSchema,
+  incidentBackup,
+  restoreIncidents,
+} from "../v2/incidents.js";
 import { ownerBackupSchema, ownerBackup, restoreOwner } from "../v2/backup.js";
 import { createHash } from "node:crypto";
 import { z } from "zod";
@@ -50,7 +55,7 @@ const events = unique(
     id,
     date: day,
     code,
-    type: z.enum(["new", "left", "moved", "rejoined"]),
+    type: z.enum(["new", "left", "moved", "rejoined", "department"]),
     detail: text,
   }),
   (row) => row.id,
@@ -84,6 +89,7 @@ const schema = z.strictObject({
   rosterEvents: events,
   discrepancies,
   owner: ownerBackupSchema.optional(),
+  incidents: incidentBackupSchema.optional(),
 });
 type Backup = z.infer<typeof schema>;
 type Rows = Omit<Backup, "version" | "createdAt">;
@@ -92,6 +98,7 @@ export const maxBackupBytes = 32 * 1024 * 1024;
 function readRows(db: Db): Rows {
   return {
     owner: ownerBackup(db),
+    incidents: incidentBackup(db),
     notes: db
       .prepare(
         "SELECT id, code, date, what_happened, what_was_said, next_step, follow_up_date, done, created_at FROM notes ORDER BY id",
@@ -247,6 +254,7 @@ export function restoreBackup(db: Db, file: Backup, token?: string) {
       "DELETE FROM notes; DELETE FROM roster_snapshots; DELETE FROM roster_events",
     );
     if (file.owner) restoreOwner(db, file.owner);
+    if (file.incidents) restoreIncidents(db, file.incidents);
     const note = db.prepare(`INSERT INTO notes
       (id, code, date, what_happened, what_was_said, next_step, follow_up_date, done, created_at)
       VALUES (@id, @code, @date, @what_happened, @what_was_said, @next_step, @follow_up_date, @done, @created_at)`);

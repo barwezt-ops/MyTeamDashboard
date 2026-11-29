@@ -104,6 +104,16 @@ export function seedTeam(db: Db) {
     "UPDATE agents SET hire_date='2026-10-04' WHERE code='99115'",
   ).run();
 
+  for (const [i, code] of teamCodes.entries())
+    db.prepare("UPDATE agents SET account2=? WHERE code=?").run(
+      [
+        "Inbound (WH/ BH)",
+        "Inbound(PEDS/IM)",
+        "Inbound (Acute/Vision)",
+        "Dental/inbound",
+      ][i % 4],
+      code,
+    );
   storeQueues(
     db,
     teamCodes.map((code, i) => ({

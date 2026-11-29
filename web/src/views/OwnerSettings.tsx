@@ -27,6 +27,7 @@ function SaveForm({
   title,
   id,
   intro,
+  validation,
   values,
   done,
   children,
@@ -34,6 +35,7 @@ function SaveForm({
   title: string;
   id: string;
   intro?: string;
+  validation?: string;
   values: () => Partial<V2Settings>;
   done: string;
   children: ReactNode;
@@ -41,6 +43,7 @@ function SaveForm({
   const { save, busy, error } = useSave();
   function submit(event: FormEvent) {
     event.preventDefault();
+    if (validation) return;
     void save(() => api("/v2/settings", "PATCH", values()), done);
   }
   return (
@@ -49,11 +52,16 @@ function SaveForm({
         <form className="record-form panel-body" onSubmit={submit}>
           {intro && <p className="quiet">{intro}</p>}
           {children}
+          {validation && (
+            <div id={id + "-error"}>
+              <ErrorNotice>{validation}</ErrorNotice>
+            </div>
+          )}
           {error && <ErrorNotice>{error}</ErrorNotice>}
           <div className="button-row">
             <button
               className="primary small"
-              disabled={busy}
+              disabled={busy || !!validation}
               aria-label={`Save ${title.toLowerCase()}`}
             >
               {busy ? "Saving…" : "Save"}
@@ -408,6 +416,77 @@ function MprLayout({ settings }: { settings: V2Settings }) {
   );
 }
 
+function ExcludedStatuses({ settings }: { settings: V2Settings }) {
+  const [text, setText] = useState(settings.excludedFinalStatuses.join("\n"));
+  return (
+    <SaveForm
+      title="Excluded final statuses"
+      id="excluded-final-statuses"
+      intro="One final status per line. These incidents remain visible but do not count or raise flags."
+      done="Excluded statuses saved."
+      values={() => ({
+        excludedFinalStatuses: text
+          .split("\n")
+          .map((value) => value.trim())
+          .filter(Boolean),
+      })}
+    >
+      <label>
+        Final statuses not counted
+        <textarea
+          rows={4}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+        />
+      </label>
+    </SaveForm>
+  );
+}
+
+function DepartmentNames({ settings }: { settings: V2Settings }) {
+  const [text, setText] = useState(
+    Object.entries(settings.departmentNames)
+      .map(([key, name]) => key + "=" + name)
+      .join("\n"),
+  );
+  const invalid = text
+    .split("\n")
+    .some((line) => line.trim() && !line.includes("="));
+  return (
+    <SaveForm
+      title="Department names"
+      id="departments"
+      validation={invalid ? "Use CODE=Full name on each line" : undefined}
+      intro="One code=full name per line. Used for tooltips only; labels always come from TEAM Account 2."
+      done="Department names saved."
+      values={() => ({
+        departmentNames: Object.fromEntries(
+          text
+            .split("\n")
+            .filter((line) => line.trim())
+            .map((line) => {
+              const at = line.indexOf("=");
+              return at < 0
+                ? [line.trim(), ""]
+                : [line.slice(0, at).trim(), line.slice(at + 1).trim()];
+            }),
+        ),
+      })}
+    >
+      <label>
+        Abbreviation legend
+        <textarea
+          rows={6}
+          aria-invalid={invalid}
+          aria-describedby={invalid ? "departments-error" : undefined}
+          value={text}
+          onChange={(event) => setText(event.target.value)}
+        />
+      </label>
+    </SaveForm>
+  );
+}
+
 export function OwnerSettings({
   configHours,
 }: {
@@ -436,6 +515,8 @@ export function OwnerSettings({
   return (
     <div className="owner-settings">
       <Corrections />
+      <ExcludedStatuses key={key("excludedFinalStatuses")} settings={saved} />
+      <DepartmentNames key={key("departmentNames")} settings={saved} />
       <Thresholds
         key={key(...thresholds.map(([field]) => field), "coachingTarget")}
         settings={saved}

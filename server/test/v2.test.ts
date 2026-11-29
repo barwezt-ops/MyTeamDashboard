@@ -527,7 +527,7 @@ describe("line/queue source", () => {
       "template",
     ]);
     expect(records.map((row) => row.code)).toEqual(["99001", "99002"]);
-    expect(warnings).toEqual(["QUEUE_AGENTS_MISSING:1"]);
+    expect(warnings).toEqual(["INFO:QUEUE_AGENTS_MISSING:1"]);
     const at = (stamp: string) =>
       storeQueues(db, records, new Date(stamp), "Africa/Cairo");
     at("2026-11-21T22:30:00Z");

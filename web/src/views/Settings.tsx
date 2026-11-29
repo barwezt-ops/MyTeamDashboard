@@ -35,9 +35,12 @@ function result(run: SyncRun | null | undefined) {
 }
 /** The mismatch warning carries codes; the notice above names the agents. */
 const warningText = (warning: string) =>
-  warning.startsWith(mtdMismatchWarning)
-    ? mtdMismatch(warning.slice(mtdMismatchWarning.length).split(",").length)
-    : warning;
+  warning.startsWith("INFO:QUEUE_AGENTS_MISSING:")
+    ? warning.slice("INFO:QUEUE_AGENTS_MISSING:".length) +
+      " agents not in the queue tab — department still shown from TEAM"
+    : warning.startsWith(mtdMismatchWarning)
+      ? mtdMismatch(warning.slice(mtdMismatchWarning.length).split(",").length)
+      : warning;
 type ReadConfig = {
   sources?: {
     attendance?: { paste?: { startHour: number; endHour: number } };
@@ -81,6 +84,11 @@ export function Settings({
     "daily",
     ...(data.attendancePaste ? (["attendance"] as const) : []),
     ...(qaEnabled ? (["qa"] as const) : []),
+    ...(data.sources.some(
+      (source) => source.job === "breakViolations" && source.enabled,
+    )
+      ? (["breakViolations"] as const)
+      : []),
     "all",
   ];
   const time = (stamp: string | null) =>
@@ -197,7 +205,11 @@ export function Settings({
                 size={15}
                 className={data.running === job ? "spin" : ""}
               />
-              {job === "qa" ? "QA" : job[0].toUpperCase() + job.slice(1)}
+              {job === "qa"
+                ? "QA"
+                : job === "breakViolations"
+                  ? "Breaks & roaming"
+                  : job[0].toUpperCase() + job.slice(1)}
             </button>
           ))}
         </div>
@@ -251,11 +263,22 @@ export function Settings({
                   </div>
                 </dl>
                 {latest?.error && <ErrorNotice>{latest.error}</ErrorNotice>}
-                {!!latest?.warnings.length && (
+                {latest?.warnings
+                  .filter((warning) => warning.startsWith("INFO:"))
+                  .map((warning) => (
+                    <p className="quiet" key={warning}>
+                      {warningText(warning)}
+                    </p>
+                  ))}
+                {!!latest?.warnings.filter(
+                  (warning) => !warning.startsWith("INFO:"),
+                ).length && (
                   <ul className="warnings">
-                    {latest.warnings.map((warning) => (
-                      <li key={warning}>{warningText(warning)}</li>
-                    ))}
+                    {latest.warnings
+                      .filter((warning) => !warning.startsWith("INFO:"))
+                      .map((warning) => (
+                        <li key={warning}>{warningText(warning)}</li>
+                      ))}
                   </ul>
                 )}
               </div>

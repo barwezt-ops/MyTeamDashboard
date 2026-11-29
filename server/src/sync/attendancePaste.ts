@@ -108,6 +108,15 @@ export function prepareAttendancePaste(
   config: Config,
   agents: Agent[],
 ) {
+  const rosterCodes = new Set(agents.map((agent) => agent.code));
+  const unknownCodes = [
+    ...new Set(
+      attendance
+        .filter((row) => !isError(row.code))
+        .map((row) => codeOf(text(row.code)))
+        .filter((code) => code && !rosterCodes.has(code)),
+    ),
+  ].sort();
   const records: AttendanceDay[] = [];
   const checkedAttendance = checkedTeamRows(
     attendance,
@@ -218,6 +227,7 @@ export function prepareAttendancePaste(
     )
     .digest("hex");
   return {
+    unknownCodes,
     records,
     details,
     comments,
@@ -458,6 +468,14 @@ export function attendancePastePreview(
     cycle: coachingCycle(paste.dates.at(-1)!, config.coachingCycleStartDay),
     currentCycle: coachingCycle(today, config.coachingCycleStartDay),
     warnings: [
+      ...(paste.unknownCodes.length
+        ? [
+            paste.unknownCodes.length +
+              " codes in the attendance paste aren't on your roster yet — run Sync all (" +
+              paste.unknownCodes.join(", ") +
+              ")",
+          ]
+        : []),
       ...(!paste.snapshots.length ? [mtdNotPasted] : []),
       ...(paste.warnings.length
         ? [

@@ -1,4 +1,5 @@
 // Who is planned on each line for a date.
+import { departmentLabel, departmentTooltip } from "./departments.js";
 import type { Status } from "../api/dto.js";
 import { excluded } from "../parse/status.js";
 import type { DashboardData } from "./data.js";
@@ -58,6 +59,11 @@ export function planFor(data: DashboardData, date: string) {
         code: agent.code,
         name: shortName(agent),
         line: agent.line ?? noLine,
+        department: departmentLabel(agent.account2),
+        departmentTooltip: departmentTooltip(
+          agent.account2,
+          data.settings.departmentNames,
+        ),
         state: planState(planned?.status),
         shiftStart: planned?.shiftStart ?? null,
         fromTemplate: planned?.source === "template",
@@ -92,6 +98,12 @@ export function queuesFor(data: DashboardData, date: string) {
       baseline,
       short: baseline === null ? 0 : Math.max(0, baseline - scheduled),
       agents,
+      departments: [...new Set(agents.map((agent) => agent.department))]
+        .sort()
+        .map((label) => ({
+          label,
+          agents: agents.filter((agent) => agent.department === label),
+        })),
     };
   });
 }

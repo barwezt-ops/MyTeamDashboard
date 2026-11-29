@@ -1726,3 +1726,16 @@ ol.timeline.panel-body {
 .correction-form > button {
   margin-right: 0.5rem;
 }
+
+.incident-marker {
+  font-style: normal;
+  position: absolute;
+  right: 2px;
+  top: 0;
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--ink);
+  background: var(--paper);
+  border-radius: 50%;
+  padding: 0 2px;
+}

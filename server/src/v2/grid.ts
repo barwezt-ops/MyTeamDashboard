@@ -1,4 +1,5 @@
 // The attendance grid: every agent against every day of one cycle.
+import { incidentLine } from "./incidents.js";
 import { absenceCounts } from "./absences.js";
 import type { DashboardData, V2Agent } from "./data.js";
 import { isLate, isMissing, sum, waiverLabels } from "./facts.js";
@@ -78,7 +79,11 @@ export function dayText(
   ];
 }
 
-export function gridCells(agent: V2Agent, today: string) {
+export function gridCells(
+  agent: V2Agent,
+  today: string,
+  excludedFinalStatuses: string[] = ["Waived"],
+) {
   return agent.calendar.map((day) => ({
     date: day.date,
     recorded: !!day.attendance,
@@ -92,7 +97,21 @@ export function gridCells(agent: V2Agent, today: string) {
     breakExceeded: day.attendance?.breakExceeded ?? false,
     breakMinutes: day.attendance?.breakMinutes ?? null,
     absence: day.attendance?.absence ?? null,
-    details: dayText(day, today),
+    incidents: agent.incidents
+      .filter((row) => row.date === day.date)
+      .map((row) => incidentLine(row, { excludedFinalStatuses })),
+    details: [
+      ...dayText(day, today),
+      ...agent.incidents
+        .filter((row) => row.date === day.date)
+        .map(
+          (row) =>
+            [
+              row.kind === "breaks" ? "Break violation" : "Roaming",
+              incidentLine(row, { excludedFinalStatuses }),
+            ] as [string, string],
+        ),
+    ],
   }));
 }
 export type GridCell = ReturnType<typeof gridCells>[number];
@@ -113,7 +132,7 @@ export function gridView(data: DashboardData) {
         name: say.shortName(agent),
         line: agent.line ?? noLine,
         flags: needsAttention(agent),
-        cells: gridCells(agent, today),
+        cells: gridCells(agent, today, data.settings.excludedFinalStatuses),
         totals: {
           lateCount: agent.counts.lateCount,
           lateMinutes: agent.counts.lateMinutes,
