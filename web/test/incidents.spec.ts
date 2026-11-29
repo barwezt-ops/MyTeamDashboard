@@ -18,10 +18,14 @@ test("breaks and roaming: cascade flag, profile, Team counts, grid, prep, source
   await expect(section).toContainText(
     "Dispute sent · awaiting final status: Demo dispute awaiting review",
   );
+  await expect(section.getByText(/25 Nov · break.* · Disputed$/)).toBeVisible();
+  await expect(
+    section.getByText(/^Dispute sent · awaiting final status:/),
+  ).toHaveCount(1);
   await section.screenshot({ path: info.outputPath("incidents-profile.png") });
   await page.goto("/");
   await expect(
-    page.getByText(/Cascade to agent: 24 Nov/).first(),
+    page.getByText("Cascade to agent", { exact: true }),
   ).toBeVisible();
   await page.screenshot({ path: info.outputPath("incidents-home.png") });
   await page.goto("/team");

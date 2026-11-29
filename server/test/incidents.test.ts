@@ -108,6 +108,10 @@ describe("2P.3 date/time/duration styles", () => {
 describe("2P.7 cascade states", () => {
   it.each([
     ["", "not cascaded", ""],
+    ["Not cascaded", "not cascaded", ""],
+    ["not cascaded yet", "not cascaded", ""],
+    ["not yet cascaded", "not cascaded", ""],
+    ["cascaded to agent", "cascaded", ""],
     ["  Cascaded  ", "cascaded", ""],
     ["cAsCaDiNg to agent", "cascaded", ""],
     [" Demo dispute ", "disputed", "Demo dispute"],
@@ -227,9 +231,8 @@ it("counted uncascaded URGENT appears, clears on cascade/exclusion, and supports
       flag.kind.startsWith("cascade-"),
     )!;
     expect(flag.severity).toBe("URGENT");
-    expect(flag.reason).toContain(
-      "Cascade to agent: 24 Nov · roaming at 6:19 PM",
-    );
+    expect(flag.reason).toBe("Cascade to agent");
+    expect(flag.detail).toBe("24 Nov · roaming at 6:19 PM · Verbal Warning");
     db.prepare("INSERT INTO flag_dismissals VALUES(?,?,?,?)").run(
       flag.id,
       JSON.stringify(flag.facts),
@@ -286,6 +289,9 @@ it("profile, Team, grid and prep expose counted facts; feedback never enters bac
         row.disputed?.includes("Demo dispute awaiting review"),
       ),
     ).toBe(true);
+    expect(profile.incidents.find((row) => row.disputed)?.line).toMatch(
+      / · Disputed$/,
+    );
     const team = teamView(data, data);
     expect(team.rows.find((row) => row.code === "99101")!.values).toMatchObject(
       { breakViolations: 3, roaming: 1 },
@@ -351,7 +357,12 @@ it("profile, Team, grid and prep expose counted facts; feedback never enters bac
   }
 });
 
-function googleFeed(badHeader = false, failRoaming = false) {
+function googleFeed(
+  badHeader = false,
+  failRoaming = false,
+  breakRows = [demoBreak()],
+  roamingRows = [demoRoaming()],
+) {
   const calls: string[][] = [];
   const request: typeof fetch = async (input) => {
     const url = new URL(String(input));
@@ -380,7 +391,7 @@ function googleFeed(badHeader = false, failRoaming = false) {
         { error: { message: "Demo unavailable" } },
         { status: 400 },
       );
-    const row = roaming ? demoRoaming() : demoBreak();
+    const rows = roaming ? roamingRows : breakRows;
     expect(url.searchParams.get("valueRenderOption")).toBe("UNFORMATTED_VALUE");
     return Response.json({
       valueRanges: ranges.map((range) => {
@@ -390,7 +401,7 @@ function googleFeed(badHeader = false, failRoaming = false) {
           last = indexOf(match[2]);
         expect(first <= 1 && last >= 1).toBe(false);
         expect(last).toBeLessThan(roaming ? 7 : 11);
-        return { values: [row.slice(first, last + 1)] };
+        return { values: rows.map((row) => row.slice(first, last + 1)) };
       }),
     });
   };
@@ -415,6 +426,27 @@ it("fetches only approved ranges and refuses changed headers before reading any 
     ]);
     expect(readIncidents(db)).toHaveLength(2);
     const before = readIncidents(db);
+    for (const [kind, column] of [
+      ["breaks", 5],
+      ["breaks", 6],
+      ["roaming", 3],
+    ] as const) {
+      const rows = Array.from({ length: 6 }, () =>
+        kind === "breaks" ? demoBreak() : demoRoaming(),
+      );
+      rows[0][column] = "N/A";
+      rows[1][column] = "N/A";
+      const feed = googleFeed(
+        false,
+        false,
+        kind === "breaks" ? rows : undefined,
+        kind === "roaming" ? rows : undefined,
+      );
+      await expect(
+        syncIncidents(db, sourceConfig(), directory, now, feed.request),
+      ).rejects.toThrow("BREAK_SOURCE_REFUSED_OVER_20_PERCENT:" + kind);
+      expect(readIncidents(db)).toEqual(before);
+    }
     const bad = googleFeed(true);
     await expect(
       syncIncidents(db, sourceConfig(), directory, now, bad.request),
@@ -498,4 +530,66 @@ it("hourly incident checks use the owner's attendance hours and do not change ro
     jobs.stop();
     db.close();
   }
+});
+
+it.each([
+  ["breaks", 3],
+  ["breaks", 4],
+  ["breaks", 5],
+  ["breaks", 6],
+  ["roaming", 3],
+] as const)(
+  "refuses one bad %s time/duration at column %s and imports five of six rows",
+  (kind, column) => {
+    const rows = Array.from({ length: 6 }, () =>
+      kind === "breaks" ? demoBreak() : demoRoaming(),
+    );
+    rows[2][column] = "N/A";
+    const result = parse(kind, rows);
+    expect(result.records).toHaveLength(5);
+    expect(result.warnings).toEqual([
+      "BREAK_SOURCE_ROW_REFUSED:" + kind + ":4",
+    ]);
+    // Blank sheet rows must not change the row number reported to the owner.
+    expect(parse(kind, [[], ...rows]).warnings).toEqual([
+      "BREAK_SOURCE_ROW_REFUSED:" + kind + ":5",
+    ]);
+    expect(parse(kind, rows.slice(1))).toMatchObject({
+      records: expect.any(Array),
+      warnings: ["BREAK_SOURCE_ROW_REFUSED:" + kind + ":3"],
+    });
+    expect(() => parse(kind, [rows[2], ...rows.slice(2)])).toThrow(
+      "BREAK_SOURCE_REFUSED_OVER_20_PERCENT:" + kind,
+    );
+  },
+);
+it("allows blank times and durations as null", () => {
+  const row = demoBreak();
+  row[3] = " ";
+  row[4] = "";
+  row[5] = "";
+  row[6] = " ";
+  expect(parse("breaks", [row]).records[0]).toMatchObject({
+    shift_start: null,
+    shift_end: null,
+    break_time: null,
+    duration_min: null,
+  });
+  const roaming = demoRoaming();
+  roaming[3] = " ";
+  expect(parse("roaming", [roaming]).records[0].time).toBeNull();
+});
+it("keeps negated cascade reminders active without retaining the feedback text", () => {
+  const rows = parse("roaming", [
+    demoRoaming("2026-11-24", "not cascaded yet", "Pending"),
+  ]).records.map((row) => ({ ...row, kind: "roaming" as const }));
+  expect(rows[0]).toMatchObject({
+    cascade_state: "not cascaded",
+    feedback_text: "",
+  });
+  expect(incidentCandidates(rows, settingsSchema.parse({}))[0]).toMatchObject({
+    reason: "Cascade to agent",
+    detail: "24 Nov · roaming at 6:19 PM · Verbal Warning · Pending",
+    severity: "URGENT",
+  });
 });

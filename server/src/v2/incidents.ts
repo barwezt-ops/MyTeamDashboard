@@ -46,7 +46,7 @@ export function incidentDate(
     .slice(0, 10);
 }
 export function incidentTime(cell: Cell) {
-  if (cell === "" || cell === undefined) return null;
+  if (!text(cell)) return null;
   if (
     typeof cell === "number" &&
     (!Number.isFinite(cell) || cell < 0 || cell >= 1)
@@ -62,7 +62,7 @@ export function incidentTime(cell: Cell) {
   return result;
 }
 export function incidentDuration(cell: Cell) {
-  if (cell === "" || cell === undefined) return null;
+  if (!text(cell)) return null;
   const value =
     typeof cell === "number"
       ? Number.isFinite(cell) && cell >= 0
@@ -77,13 +77,15 @@ export function cascadeState(
   cell: Cell,
 ): Pick<Incident, "cascade_state" | "feedback_text"> {
   const value = text(cell);
-  return {
-    cascade_state: !value
+  const state =
+    !value || /\bnot\b[^a-z]*(yet\s+)?cascad/i.test(value)
       ? "not cascaded"
       : /cascad/i.test(value)
         ? "cascaded"
-        : "disputed",
-    feedback_text: value && !/cascad/i.test(value) ? value : "",
+        : "disputed";
+  return {
+    cascade_state: state,
+    feedback_text: state === "disputed" ? value : "",
   };
 }
 export function parseIncidents(
@@ -101,22 +103,26 @@ export function parseIncidents(
   }
   const rows = raw
     .slice(1)
-    .filter((row) =>
+    .map((row, index) => ({ row, number: index + 2 }))
+    .filter(({ row }) =>
       Object.keys(columns).some((column) => text(row[indexOf(column)])),
     );
   const warnings: string[] = [];
   let refused = 0;
+  const refuse = (number: number) => {
+    refused++;
+    warnings.push("BREAK_SOURCE_ROW_REFUSED:" + kind + ":" + number);
+  };
   const unknown = new Set<string>();
   const records: Incident[] = [];
   const occurrences = new Map<string, number>();
-  for (const [i, row] of rows.entries()) {
+  for (const { row, number } of rows) {
     if (/^No (?:break|roaming) incidents for your team$/i.test(text(row[0])))
       continue;
     const code = codeOf(text(row[0])),
       date = incidentDate(row[2], dateOrder);
     if (!/^\d+$/.test(code) || !date) {
-      refused++;
-      warnings.push("BREAK_SOURCE_ROW_REFUSED:" + kind + ":" + (i + 2));
+      refuse(number);
       continue;
     }
     if (!codes.has(code)) {
@@ -129,27 +135,33 @@ export function parseIncidents(
       cycle_start: coachingCycle(date, cycleDay).from,
       synced_at: now,
     };
-    const fields: Omit<
+    let fields: Omit<
       Incident,
       "id" | "code" | "date" | "cycle_start" | "synced_at"
-    > =
-      kind === "breaks"
-        ? {
-            shift_start: incidentTime(row[3]),
-            shift_end: incidentTime(row[4]),
-            break_time: incidentTime(row[5]),
-            duration_min: incidentDuration(row[6]),
-            type: text(row[7]),
-            action: text(row[8]),
-            ...cascadeState(row[9]),
-            final_status: text(row[10]),
-          }
-        : {
-            time: incidentTime(row[3]),
-            action: text(row[4]),
-            ...cascadeState(row[5]),
-            final_status: text(row[6]),
-          };
+    >;
+    try {
+      fields =
+        kind === "breaks"
+          ? {
+              shift_start: incidentTime(row[3]),
+              shift_end: incidentTime(row[4]),
+              break_time: incidentTime(row[5]),
+              duration_min: incidentDuration(row[6]),
+              type: text(row[7]),
+              action: text(row[8]),
+              ...cascadeState(row[9]),
+              final_status: text(row[10]),
+            }
+          : {
+              time: incidentTime(row[3]),
+              action: text(row[4]),
+              ...cascadeState(row[5]),
+              final_status: text(row[6]),
+            };
+    } catch {
+      refuse(number);
+      continue;
+    }
     const facts = {
       kind,
       code,
@@ -242,7 +254,7 @@ export function incidentLine(
       ? "Not cascaded"
       : row.cascade_state === "cascaded"
         ? "Cascaded"
-        : "Dispute sent · awaiting final status",
+        : "Disputed",
     row.final_status
       ? countedIncident(row, settings)
         ? row.final_status
@@ -265,8 +277,11 @@ export function incidentCandidates(
       kind: "cascade-" + row.kind + "-" + row.id,
       severity: "URGENT",
       action: "Review",
-      reason: "Cascade to agent: " + incidentLine(row, settings),
-      detail: incidentLine(row, settings),
+      reason: "Cascade to agent",
+      detail: incidentLine(row, settings).replace(
+        / · Not cascaded(?= ·|$)/,
+        "",
+      ),
       facts: [incidentEvidenceId(row)],
     }));
   const kinds = new Set(

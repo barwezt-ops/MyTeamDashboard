@@ -29,7 +29,10 @@ function Board({ view }: { view: BoardView }) {
               </div>
               {queue.departments.map((group) => (
                 <div key={group.label}>
-                  <h4 title={group.agents[0]?.departmentTooltip}>
+                  <h4
+                    className="eyebrow"
+                    title={group.agents[0]?.departmentTooltip}
+                  >
                     {group.label} · {group.agents.length}
                   </h4>
                   <ul>
