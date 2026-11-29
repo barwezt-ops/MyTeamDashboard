@@ -321,3 +321,63 @@ it("saves and reloads all six lists and followUpDays, including empty lists", ()
     settingsSchema.safeParse({ ...value, followUpDays: 1.5 }).success,
   ).toBe(false);
 });
+
+import { coachingEmail } from "../src/v2/coachingEmail.js";
+it("snapshots the exact subject and plain text email with fake TEAM details", () => {
+  const email = coachingEmail(
+    { name: "Avery Sample Person", code: "99901", account: "  Demo Account  " },
+    {
+      date: "2026-11-29",
+      wentWell: "Ownership",
+      couldBeBetter: "Synthetic fact",
+      actionItems: ["First action", "Second action"],
+      support: "SME session",
+      expectations: "No repeat",
+      followUpDate: "2026-12-06",
+      whatWasSaid: "",
+      whatHappened: "",
+      nextStep: "",
+    },
+  );
+  expect(email.subject).toBe(
+    "Coaching Session Summary - Avery Sample - 99901 - 11/29",
+  );
+  expect(email.text).toMatchInlineSnapshot(`
+    "Hi Avery,
+
+    Please see below a summary of our coaching session.
+
+    Coaching Template
+    Coachee Name	Avery Sample Person (99901)
+    Coaching Date	11/29/2026
+    Account	Demo Account
+    What went well	Ownership
+    What could be better	Synthetic fact
+    Action Items	1. First action
+    2. Second action
+    Support needed	SME session
+    Expectations	No repeat
+    Follow up Date	12/06/2026
+
+    Best regards,"
+  `);
+  expect(email.html).toContain("1. First action<br>2. Second action");
+  const safe = coachingEmail(
+    { name: "Avery <Sample>", code: "99901", account: "Demo & test" },
+    {
+      date: "2026-11-29",
+      wentWell: null,
+      couldBeBetter: null,
+      actionItems: null,
+      support: null,
+      expectations: null,
+      followUpDate: null,
+      whatWasSaid: "Legacy said",
+      whatHappened: "<script>alert(1)</script>",
+      nextStep: "Legacy step",
+    },
+  );
+  expect(safe.html).not.toContain("<script>");
+  expect(safe.html).toContain("&lt;script&gt;");
+  expect(safe.text).toContain("Follow up Date\t\u2014");
+});

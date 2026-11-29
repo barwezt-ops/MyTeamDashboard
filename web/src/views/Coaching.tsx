@@ -1,3 +1,4 @@
+import { coachingEmail } from "../../../server/src/v2/coachingEmail";
 import {
   followUpDate,
   followUpPrefill,
@@ -991,6 +992,55 @@ function FollowUps({ view, go }: { view: CoachingView; go: Go }) {
   );
 }
 
+function Email({ row }: { row: CoachingView["history"][number] }) {
+  const run = useCopy();
+  const email = coachingEmail(
+    { name: row.fullName, code: row.code, account: row.account },
+    row,
+  );
+  return (
+    <section aria-label="Email" className="coaching-email">
+      <h4>Email</h4>
+      <div className="button-row">
+        <button
+          type="button"
+          className="secondary small"
+          onClick={() => run(() => copy(email.subject), "Subject copied.")}
+        >
+          Copy subject
+        </button>
+        <button
+          type="button"
+          className="secondary small"
+          onClick={() =>
+            run(() => copy(email.text, email.html), "Email copied.")
+          }
+        >
+          Copy email
+        </button>
+      </div>
+      <details>
+        <summary>Email preview</summary>
+        <p>{email.subject}</p>
+        <p>{email.greeting}</p>
+        <p>{email.intro}</p>
+        <h4>Coaching Template</h4>
+        <table>
+          <tbody>
+            {email.rows.map(([key, value]) => (
+              <tr key={key}>
+                <th scope="row">{key}</th>
+                <td style={{ whiteSpace: "pre-wrap" }}>{value}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p>Best regards,</p>
+      </details>
+    </section>
+  );
+}
+
 function History({
   view,
   code,
@@ -1119,6 +1169,7 @@ function History({
                     Copy
                   </button>
                 </div>
+                <Email row={row} />
                 <p>{row.whatHappened}</p>
                 {row.whatWasSaid && <p className="quiet">{row.whatWasSaid}</p>}
                 <p>

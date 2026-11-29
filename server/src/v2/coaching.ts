@@ -57,6 +57,8 @@ function history(data: DashboardData) {
           id: row.id,
           code: agent.code,
           name: say.shortName(agent),
+          fullName: agent.fullName || agent.firstName,
+          account: agent.account,
           date: row.date,
           type: row.type,
           source: row.source,
