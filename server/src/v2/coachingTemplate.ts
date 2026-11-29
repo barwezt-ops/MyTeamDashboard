@@ -56,7 +56,7 @@ export const topicMeasure = (topic: string) =>
         ? "breaks"
         : null;
 export const followUpDate = (date: string, days: number) =>
-  plusDays(date, days);
+  date ? plusDays(date, days) : "";
 export const coachingDate = (date: string) => {
   const [year, month, day] = date.split("-");
   return month + "/" + day + "/" + year;

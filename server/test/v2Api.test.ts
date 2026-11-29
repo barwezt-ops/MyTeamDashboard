@@ -358,3 +358,99 @@ it("creates and edits owner template details and refuses other-team edits", asyn
   ).toBe(404);
   db.prepare("DELETE FROM coachings WHERE id=?").run(id);
 });
+
+it("marks outside coaching, updates KPI and pace, preserves source on edit and undoes only outside rows", async () => {
+  const before = await agent();
+  const marked = await request("POST", "/coachings/outside", {
+    code: "99001",
+    date: "2026-11-20",
+    note: "Synthetic outside conversation",
+  });
+  expect(marked.status).toBe(201);
+  const { id } = await marked.json();
+  const after = await agent();
+  expect(after.coachingDone).toBe(before.coachingDone + 1);
+  expect(
+    after.flags.filter((f) => f.kind === "pace").length,
+  ).toBeLessThanOrEqual(before.flags.filter((f) => f.kind === "pace").length);
+  expect(
+    db.prepare("SELECT * FROM coachings WHERE id=?").get(id),
+  ).toMatchObject({
+    source: "outside",
+    what_happened: "Synthetic outside conversation",
+    next_step: "\u2014",
+  });
+  const view = await (await request("GET", "/coaching")).json();
+  expect(
+    view.fairness.find((a: { code: string }) => a.code === "99001").cycle
+      .outside,
+  ).toBe(1);
+  expect(
+    (
+      await request("PATCH", "/coachings/" + id, {
+        code: "99001",
+        date: "2026-11-20",
+        type: "corrective",
+        reasons: ["attendance"],
+        evidence: [],
+        whatHappened: "Synthetic detail",
+        whatWasSaid: "",
+        nextStep: "First",
+        followUpDate: "2026-11-27",
+        acknowledged: false,
+        couldBeBetter: "Synthetic detail",
+        wentWell: "Ownership",
+        actionItems: ["First"],
+        source: "app",
+      })
+    ).status,
+  ).toBe(200);
+  expect(db.prepare("SELECT source FROM coachings WHERE id=?").get(id)).toEqual(
+    { source: "outside" },
+  );
+  expect((await request("DELETE", "/coachings/" + id)).status).toBe(204);
+  expect((await agent()).coachingDone).toBe(before.coachingDone);
+  expect(
+    db.prepare("SELECT 1 FROM coaching_followups WHERE coaching_id=?").get(id),
+  ).toBeUndefined();
+  const app = await request("POST", "/coachings", {
+    code: "99001",
+    date: "2026-11-20",
+    type: "corrective",
+    reasons: ["attendance"],
+    evidence: [],
+    whatHappened: "Synthetic",
+    whatWasSaid: "",
+    nextStep: "First",
+    followUpDate: null,
+    acknowledged: false,
+  });
+  const appId = (await app.json()).id;
+  expect((await request("DELETE", "/coachings/" + appId)).status).toBe(400);
+  expect(
+    (
+      await request("POST", "/coachings/outside", {
+        code: "99003",
+        date: "2026-11-20",
+      })
+    ).status,
+  ).toBe(404);
+  expect(
+    (
+      await request("POST", "/coachings/outside", {
+        code: "99001",
+        date: "2099-01-01",
+      })
+    ).status,
+  ).toBe(400);
+  expect(
+    (
+      await request("POST", "/coachings/outside", {
+        code: "99001",
+        date: "2026-11-20",
+        note: "One\nTwo",
+      })
+    ).status,
+  ).toBe(400);
+  db.prepare("DELETE FROM coachings WHERE id=?").run(appId);
+});

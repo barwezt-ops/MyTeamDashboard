@@ -1,3 +1,4 @@
+import { MarkCoached, UndoCoaching } from "../v2/coachingOutside";
 import { coachingEmail } from "../../../server/src/v2/coachingEmail";
 import {
   followUpDate,
@@ -14,7 +15,10 @@ import {
   measures,
   reasons,
 } from "../../../server/src/v2/choices";
-import { documentationTable } from "../../../server/src/v2/documents";
+import {
+  documentationTable,
+  coachingExport,
+} from "../../../server/src/v2/documents";
 import { shortDate } from "../../../server/src/v2/templates";
 import { api } from "../api";
 import { Avatar, ProgressRing, SegmentedControl } from "../components/design";
@@ -89,8 +93,43 @@ function Overview({ view, go }: { view: CoachingView; go: Go }) {
                     <i key={i} className={i < agent.done ? "done" : ""} />
                   ))}
                   <span>
-                    {agent.done}/{totals.target}
+                    {agent.done} of {totals.target}
                   </span>
+                </div>
+                <span
+                  className={
+                    agent.done >= totals.target
+                      ? "tag good"
+                      : agent.behind
+                        ? "tag warn"
+                        : "tag"
+                  }
+                >
+                  {agent.done >= totals.target
+                    ? "Coached"
+                    : agent.behind
+                      ? "Due"
+                      : "On track"}
+                </span>
+                <div
+                  role="group"
+                  aria-label="Suggested topics"
+                  className="button-row"
+                >
+                  {agent.suggestedTopics.map((topic) => (
+                    <button
+                      key={topic}
+                      type="button"
+                      className="secondary small"
+                      onClick={() =>
+                        go("log", agent.code, {
+                          topics: JSON.stringify([topic]),
+                        })
+                      }
+                    >
+                      {topic}
+                    </button>
+                  ))}
                 </div>
                 <small>
                   {agent.last
@@ -100,6 +139,11 @@ function Overview({ view, go }: { view: CoachingView; go: Go }) {
                   {agent.behind ? " · behind pace" : ""}
                 </small>
                 <div className="button-row">
+                  <MarkCoached
+                    code={agent.code}
+                    today={view.today}
+                    name={agent.name}
+                  />
                   <button
                     type="button"
                     className="secondary small"
@@ -139,7 +183,7 @@ function AgentSelect({
   onChange: (code: string) => void;
   required?: boolean;
 }) {
-  const sorted = [...view.agents].sort((a, b) => a.name.localeCompare(b.name));
+  const sorted = [...view.choices].sort((a, b) => a.name.localeCompare(b.name));
   return (
     <label>
       <span>Agent</span>
@@ -308,7 +352,9 @@ function MultiText({
   change: (value: string) => void;
 }) {
   const ref = useRef<HTMLTextAreaElement>(null);
-  const [selected, setSelected] = useState<string[]>([]);
+  const [selected, setSelected] = useState<string[]>(() =>
+    choices.filter((choice) => value.split("\n").includes(choice)),
+  );
   return (
     <fieldset>
       <legend>{label}</legend>
@@ -356,6 +402,17 @@ function MultiText({
   );
 }
 
+function queryList(value: string | null): string[] {
+  try {
+    const list: unknown = JSON.parse(value || "[]");
+    return Array.isArray(list)
+      ? list.filter((item): item is string => typeof item === "string")
+      : [];
+  } catch {
+    return [];
+  }
+}
+
 function LogForm({
   view,
   code,
@@ -385,12 +442,14 @@ function LogForm({
     (previous?.id ?? "");
   return (
     <Section title={editing ? "Edit coaching" : "Log coaching"}>
-      <AgentSelect
-        view={view}
-        value={code}
-        required
-        onChange={(next) => go("log", next)}
-      />
+      <div className="log-agent">
+        <AgentSelect
+          view={view}
+          value={code}
+          required
+          onChange={(next) => go("log", next)}
+        />
+      </div>
       {code ? (
         prep.data ? (
           <TemplateForm
@@ -430,8 +489,7 @@ function TemplateForm({
   params: URLSearchParams;
 }) {
   const lists = view.settings.coachingLists;
-  const initialTopics =
-    editing?.topics ?? (JSON.parse(params.get("topics") || "[]") as string[]);
+  const initialTopics = editing?.topics ?? queryList(params.get("topics"));
   const initialFacts = initialTopics
     .map((topic) => prep.facts[topic])
     .filter(Boolean);
@@ -461,18 +519,16 @@ function TemplateForm({
     actionItems: editing?.actionItems ?? (editing ? [editing.nextStep] : []),
     support: editing?.support ?? "",
     expectations: editing?.expectations ?? "",
-    followUpDate:
-      editing?.followUpDate ??
-      followUpDate(view.today, view.settings.followUpDays),
+    followUpDate: editing
+      ? (editing.followUpDate ?? "")
+      : followUpDate(view.today, view.settings.followUpDays),
     topics: initialTopics,
     reasons:
       editing?.reasons ??
       ([
         ...new Set(initialTopics.map(topicReason).filter(Boolean)),
       ] as string[]),
-    evidence:
-      editing?.evidence ??
-      (JSON.parse(params.get("evidence") || "[]") as string[]),
+    evidence: editing?.evidence ?? queryList(params.get("evidence")),
     measure:
       editing?.measure ??
       initialTopics.map(topicMeasure).find(Boolean) ??
@@ -934,12 +990,7 @@ function FollowUps({ view, go }: { view: CoachingView; go: Go }) {
                           className="secondary small"
                           onClick={() =>
                             go("log", row.code, {
-                              previous: String(
-                                view.history.find(
-                                  (c) =>
-                                    c.code === row.code && c.date === row.from,
-                                )?.id ?? "",
-                              ),
+                              previous: String(row.coachingId),
                             })
                           }
                         >
@@ -1128,10 +1179,7 @@ function History({
             className="secondary small"
             disabled={!rows.length}
             onClick={() =>
-              downloadCsv(
-                "coaching-history.csv",
-                documentationTable(rows, true),
-              )
+              downloadCsv("coaching-history.csv", coachingExport(rows))
             }
           >
             Export CSV
@@ -1155,8 +1203,14 @@ function History({
                       go("log", row.code, { edit: String(row.id) })
                     }
                   >
-                    Edit
+                    {row.source === "outside" ? "Add details" : "Edit"}
                   </button>
+                  {row.source === "outside" && (
+                    <>
+                      <span className="tag">Logged outside the app</span>
+                      <UndoCoaching id={row.id} />
+                    </>
+                  )}
                   <strong>{shortDate(row.date)}</strong>
                   <span className="tag">{row.type}</span>
                   <span className="quiet">{row.reasons.join(", ")}</span>
@@ -1196,6 +1250,7 @@ function Fairness({ view }: { view: CoachingView }) {
   const key = period === "This cycle" ? "cycle" : "all";
   const columns = [
     ["coachings", "Coachings"],
+    ["outside", "Outside app"],
     ["corrective", "Corrective"],
     ["recognition", "Recognition"],
     ["followUp", "Follow-up"],
@@ -1238,6 +1293,9 @@ function Fairness({ view }: { view: CoachingView }) {
               <tr key={row.code}>
                 <td>
                   <Person name={row.name} code={row.code} />
+                  {row[key].outside > 0 && (
+                    <span className="tag">Logged outside the app</span>
+                  )}
                 </td>
                 {columns.map(([column]) => (
                   <td key={column} className="numeric mono">
@@ -1293,7 +1351,7 @@ export function Coaching() {
     ) : (
       <Skeleton className="screen-size" label="coaching" />
     );
-  const known = view.agents.some((agent) => agent.code === code) ? code : "";
+  const known = view.choices.some((agent) => agent.code === code) ? code : "";
   return (
     <>
       <nav className="tabs" aria-label="Coaching sections">

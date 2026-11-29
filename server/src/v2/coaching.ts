@@ -62,6 +62,7 @@ function history(data: DashboardData) {
           date: row.date,
           type: row.type,
           source: row.source,
+          updatedAt: row.updated_at,
           objective: row.objective,
           wentWell: row.went_well,
           couldBeBetter: row.could_be_better,
@@ -105,6 +106,7 @@ function followUps(data: DashboardData) {
         const coaching = agent.coaching.find((c) => c.id === row.coaching_id)!;
         return {
           key: "followup-" + row.id,
+          coachingId: row.coaching_id,
           kind: "coaching" as const,
           id: row.id,
           code: agent.code,
@@ -127,6 +129,7 @@ function followUps(data: DashboardData) {
           ? [
               {
                 key: "note-" + note.id,
+                coachingId: null,
                 kind: "note" as const,
                 id: note.id,
                 code: agent.code,
@@ -159,6 +162,7 @@ export function coachingView(data: DashboardData) {
       code: agent.code,
       name: say.shortName(agent),
       done: agent.coachingDone,
+      suggestedTopics: coachingFacts(data, agent).suggestedTopics,
       flags: needsAttention(agent),
       behind:
         agent.coachingDone < target &&
@@ -179,6 +183,7 @@ export function coachingView(data: DashboardData) {
     .map((agent) => {
       const count = (list: typeof rows) => ({
         coachings: list.length,
+        outside: list.filter((row) => row.source === "outside").length,
         corrective: list.filter((row) => row.type === "corrective").length,
         recognition: list.filter((row) => row.type === "recognition").length,
         followUp: list.filter((row) => row.type === "follow-up").length,
@@ -199,6 +204,10 @@ export function coachingView(data: DashboardData) {
     })
     .sort((a, b) => a.name.localeCompare(b.name));
   return {
+    choices: data.agents.map((agent) => ({
+      code: agent.code,
+      name: say.shortName(agent),
+    })),
     settings: data.settings,
     today: data.today,
     cycle: { from: data.cycle.from, to: data.cycle.to },
@@ -372,6 +381,10 @@ export function prepView(data: DashboardData, code: string) {
   return {
     code,
     name: agent.fullName || agent.firstName,
+    choices: data.agents.map((agent) => ({
+      code: agent.code,
+      name: say.shortName(agent),
+    })),
     settings: data.settings,
     today: data.today,
     cycle: { from: data.cycle.from, to: data.cycle.to },
@@ -429,7 +442,7 @@ export function coachingFacts(data: DashboardData, agent: V2Agent) {
   );
   const absences = new Map<string, number>();
   for (const day of absent) {
-    const label = day.absence ?? day.raw.trim();
+    const label = day.absence ?? (day.raw.trim() || day.status);
     absences.set(label, (absences.get(label) ?? 0) + 1);
   }
   const clock = (n: number) =>
@@ -437,7 +450,11 @@ export function coachingFacts(data: DashboardData, agent: V2Agent) {
     ":" +
     String(Math.round(n) % 60).padStart(2, "0");
   const dates = (rows: { date: string }[]) =>
-    rows.map((row) => say.shortDate(row.date)).join(", ");
+    rows
+      .map((row) => row.date)
+      .sort()
+      .map(say.shortDate)
+      .join(", ");
   const topics = coachingLists.couldBeBetter;
   const facts: Record<string, string> = {
     [topics[0]]: late.length
@@ -455,9 +472,13 @@ export function coachingFacts(data: DashboardData, agent: V2Agent) {
     [topics[2]]: breaks.length
       ? "Break exceeding. Exceeded on " +
         breaks.length +
-        " days (" +
-        Math.round(sum(breaks, "breakMinutes")) +
-        " min over in total) this cycle."
+        " days" +
+        (breaks.every((day) => day.breakMinutes !== null)
+          ? " (" +
+            Math.round(sum(breaks, "breakMinutes")) +
+            " min over in total)"
+          : "") +
+        " this cycle."
       : "Break exceeding.",
     [topics[3]]: violations.length
       ? "Break violations. " +

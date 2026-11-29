@@ -43,6 +43,7 @@ it("counts coachings and notes per agent without judging them", () => {
   const drew = view.fairness.find((row) => row.code === "99108")!;
   expect(drew.cycle).toEqual({
     coachings: 2,
+    outside: 0,
     corrective: 1,
     recognition: 1,
     followUp: 0,

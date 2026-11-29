@@ -236,6 +236,10 @@ it("uses all exact B3 fact formats, zero counts and counted-only incident dates"
     qaFact: "QA average 92.5% this cycle (last cycle 90.0%).",
     suggestedTopics: coachingLists.couldBeBetter.slice(0, 6),
   });
+  agent.calendar[0].attendance!.breakMinutes = null;
+  expect(coachingFacts(data, agent).facts["Break exceeding"]).toBe(
+    "Break exceeding. Exceeded on 1 days this cycle.",
+  );
   agent.calendar = [];
   agent.incidents = [];
   agent.qaAverage = null;
@@ -303,6 +307,7 @@ it("preserves edited facts, sets only known reason/measure defaults and formats 
     "behaviour",
   ]);
   expect(topicReason("Custom")).toBeNull();
+  expect(followUpDate("", 7)).toBe("");
   expect(followUpDate("2026-11-29", 7)).toBe("2026-12-06");
   expect(followUpPrefill("2026-11-22", "First; Second")).toBe(
     "This is a follow-up to our coaching on 11/22/2026, where the goal was: First; Second.",
@@ -380,4 +385,29 @@ it("snapshots the exact subject and plain text email with fake TEAM details", ()
   expect(safe.html).not.toContain("<script>");
   expect(safe.html).toContain("&lt;script&gt;");
   expect(safe.text).toContain("Follow up Date\t\u2014");
+});
+
+import { coachingExport } from "../src/v2/documents.js";
+import { ownerBackupSchema } from "../src/v2/backup.js";
+it("exports every new coaching field and refuses non-string arrays on restore", () => {
+  const view = coachingView(dashboardData(db, teamConfig(), TEAM_TODAY));
+  const table = coachingExport(view.history);
+  expect(table.headers.slice(-10)).toEqual([
+    "Code",
+    "Objective",
+    "What went well",
+    "What could be better",
+    "Action items",
+    "Support needed",
+    "Expectations",
+    "Topics",
+    "Source",
+    "Updated at",
+  ]);
+  expect(table.rows.every((row) => row.length === table.headers.length)).toBe(
+    true,
+  );
+  const backup = ownerBackup(db);
+  backup.coachings[0].action_items = "[{}]";
+  expect(ownerBackupSchema.safeParse(backup).success).toBe(false);
 });

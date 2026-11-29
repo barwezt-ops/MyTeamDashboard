@@ -1,4 +1,5 @@
-import { saveCoaching } from "./coachingRecords.js";
+import { topicReason } from "./coachingTemplate.js";
+import { saveCoaching, undoOutsideCoaching } from "./coachingRecords.js";
 // V2 read model and owner-entered records. Notes and coaching text are private:
 // they are never logged and only leave through the backup the owner downloads.
 import { Router, type Response } from "express";
@@ -334,6 +335,67 @@ export function v2Routes(db: Db, config: Config, today: () => string) {
       const id = saveCoaching(db, body, params.id);
       res.status(params.id ? 200 : 201).json({ id });
     },
+  );
+  router.post(
+    "/coachings/outside",
+    endpoint(
+      {
+        body: z.strictObject({
+          code,
+          date: day,
+          type: z
+            .enum(["corrective", "recognition", "follow-up"])
+            .default("corrective"),
+          topic: z.string().trim().max(200).default(""),
+          note: z
+            .string()
+            .trim()
+            .max(1000)
+            .refine((s) => !/[\r\n]/.test(s), "Use one line")
+            .default(""),
+        }),
+      },
+      ({ body }, _req, res) => {
+        if (!own(body.code)) return notFound(res, "Agent in your team");
+        if (body.date > today())
+          return refuse(res, "Coaching date cannot be in the future");
+        const reason = topicReason(body.topic);
+        const id = saveCoaching(db, {
+          code: body.code,
+          date: body.date,
+          type: body.type,
+          source: "outside",
+          reasons:
+            body.type === "recognition"
+              ? ["recognition"]
+              : reason
+                ? [reason]
+                : [],
+          evidence: [],
+          whatHappened: body.note || "Logged outside the app",
+          whatWasSaid: "",
+          nextStep: "\u2014",
+          couldBeBetter: body.note,
+          wentWell: "",
+          actionItems: [],
+          topics: body.topic ? [body.topic] : [],
+          followUpDate: null,
+          acknowledged: false,
+          measure: "none",
+          target: null,
+        });
+        res.status(201).json({ id });
+      },
+    ),
+  );
+  router.delete(
+    "/coachings/:id",
+    endpoint({ params: idParams }, ({ params }, _req, res) => {
+      if (!owned("coachings", params.id)) return notFound(res, "Coaching");
+      if (!undoOutsideCoaching(db, params.id))
+        return refuse(res, "App-logged coachings cannot be removed");
+      res.sendStatus(204);
+    }),
   );
   router.post("/coachings", coachingWrite);
   router.patch("/coachings/:id", coachingWrite);

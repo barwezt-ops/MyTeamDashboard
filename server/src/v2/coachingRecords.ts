@@ -86,3 +86,16 @@ export function saveCoaching(db: Db, body: CoachingInput, id?: number) {
     return saved!;
   })();
 }
+
+/** App records are edit-only; outside rows may be undone with their follow-ups. */
+export function undoOutsideCoaching(db: Db, id: number) {
+  return db.transaction(() => {
+    const row = db
+      .prepare("SELECT source FROM coachings WHERE id=?")
+      .get(id) as { source: string } | undefined;
+    if (row?.source !== "outside") return false;
+    db.prepare("DELETE FROM coaching_followups WHERE coaching_id=?").run(id);
+    db.prepare("DELETE FROM coachings WHERE id=?").run(id);
+    return true;
+  })();
+}

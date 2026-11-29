@@ -1,3 +1,4 @@
+import { MarkCoached, UndoCoaching } from "../v2/coachingOutside";
 import {
   useCallback,
   useEffect,
@@ -101,6 +102,7 @@ function Header({
         {agent.newHire && <span className="tag warn">{agent.newHire}</span>}
       </div>
       <div className="profile-actions">
+        <MarkCoached code={agent.code} today={view.today} name={agent.name} />
         <Link className="primary small" to={coach("log")} onClick={leave}>
           Log coaching
         </Link>
@@ -255,6 +257,24 @@ function Coaching({ view }: { view: Profile }) {
                 <div className="timeline-head">
                   <strong>{shortDate(row.date)}</strong>
                   <span className="tag">{row.type}</span>
+                  {row.source === "outside" && (
+                    <span className="tag">Logged outside the app</span>
+                  )}
+                  <Link
+                    className="secondary small"
+                    to={
+                      "/coaching?view=log&agent=" +
+                      view.agent.code +
+                      "&edit=" +
+                      row.id
+                    }
+                    onClick={() =>
+                      window.dispatchEvent(new Event("dashboard:close-drawer"))
+                    }
+                  >
+                    {row.source === "outside" ? "Add details" : "Edit"}
+                  </Link>
+                  {row.source === "outside" && <UndoCoaching id={row.id} />}
                   <span className="quiet">{row.reasons.join(", ")}</span>
                 </div>
                 <p>{row.whatHappened}</p>

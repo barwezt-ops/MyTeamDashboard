@@ -30,12 +30,13 @@ test("coaching hub: overview, prep, log, follow-ups, history and fairness", asyn
     page.getByText("What are you most pleased with this cycle?"),
   ).toBeVisible();
 
+  await page.getByRole("checkbox", { name: /^25 Nov: late 16m/ }).check();
   await page.getByRole("button", { name: "Log this coaching" }).click();
   await expect(page.getByLabel("Agent", { exact: true })).toHaveValue("99101");
-  await reviewScreen(page, info, "phase-6-coaching-log");
   await expect(
-    page.getByLabel("What could be better", { exact: true }),
-  ).toContainText("");
+    page.getByRole("checkbox", { name: /^25 Nov: late 16m/ }),
+  ).toBeChecked();
+  await reviewScreen(page, info, "phase-6-coaching-log");
   await expect(
     page.getByLabel("What could be better", { exact: true }),
   ).toHaveValue(/Punctuality. 4 late incidents/);
@@ -111,5 +112,178 @@ test("coaching hub: overview, prep, log, follow-ups, history and fairness", asyn
     "aria-pressed",
     "true",
   );
+  clean();
+});
+
+test("coaching v2: chips, email, edit, outside coaching and settings", async ({
+  page,
+}, info) => {
+  test.setTimeout(240_000);
+  const clean = await openTeam(page, "/coaching");
+  const card = page.locator(".agent-cards li").filter({
+    has: page.getByRole("button", {
+      name: "Mark coached: Avery S.",
+      exact: true,
+    }),
+  });
+  await expect(card).toContainText("0 of 2");
+  await expect(
+    card
+      .getByLabel("Suggested topics")
+      .getByRole("button", { name: "Punctuality", exact: true }),
+  ).toBeVisible();
+  await reviewScreen(page, info, "coaching-v2-hub");
+  await card
+    .getByRole("button", { name: "Mark coached: Avery S.", exact: true })
+    .click();
+  const dialog = page.getByRole("dialog", {
+    name: "Mark coached",
+    exact: true,
+  });
+  await dialog.getByLabel("Topic").selectOption("Punctuality");
+  await dialog.getByLabel("Note").fill("Synthetic outside conversation");
+  await reviewScreen(page, info, "coaching-v2-mark");
+  await dialog.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(card).toContainText("1 of 2");
+  await card
+    .getByLabel("Suggested topics")
+    .getByRole("button", { name: "Punctuality", exact: true })
+    .click();
+  await expect(
+    page.getByLabel("What could be better", { exact: true }),
+  ).toHaveValue(
+    "Punctuality. 4 late incidents (0:38 total lateness) this cycle.",
+  );
+  await page
+    .getByRole("button", { name: "Open to feedback", exact: true })
+    .click();
+  await page
+    .getByRole("button", {
+      name: "Arrive before shift start so you are logged in and ready on time",
+      exact: true,
+    })
+    .click();
+  await page
+    .getByRole("button", {
+      name: "Let me know in advance if anything may affect your start time",
+      exact: true,
+    })
+    .click();
+  await page
+    .getByRole("button", { name: "Move up", exact: true })
+    .nth(1)
+    .click();
+  await expect(page.getByLabel("Action item 1", { exact: true })).toHaveValue(
+    "Let me know in advance if anything may affect your start time",
+  );
+  await page.setViewportSize({ width: 390, height: 1000 });
+  const chip = page.getByRole("button", {
+    name: "Arrive before shift start so you are logged in and ready on time",
+    exact: true,
+  });
+  const bounds = await chip.boundingBox();
+  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(374);
+  await expect(page.locator(".log-form ol")).toHaveCSS(
+    "list-style-type",
+    "decimal",
+  );
+  await reviewScreen(page, info, "coaching-v2-log");
+  await page
+    .getByRole("button", { name: "Save coaching", exact: true })
+    .click();
+  await expect(page).toHaveURL(/view=history/);
+  const saved = page.locator(".timeline > li").filter({
+    hasText: "Let me know in advance if anything may affect your start time",
+  });
+  await expect(
+    saved.getByRole("button", { name: "Copy subject", exact: true }),
+  ).toBeVisible();
+  await saved
+    .getByRole("button", { name: "Copy subject", exact: true })
+    .click();
+  await expect(page.getByRole("status").last()).toContainText(
+    "Subject copied.",
+  );
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(
+    "Coaching Session Summary - Avery Stone - 99101 - 11/26",
+  );
+  await saved.getByRole("button", { name: "Copy email", exact: true }).click();
+  await expect(page.getByRole("status").last()).toContainText("Email copied.");
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toContain(
+    "1. Let me know in advance",
+  );
+  await saved.getByText("Email preview", { exact: true }).click();
+  await reviewScreen(page, info, "coaching-v2-email");
+  await saved.getByRole("button", { name: "Edit", exact: true }).click();
+  await expect(
+    page.getByLabel("What could be better", { exact: true }),
+  ).toHaveValue(/0:38/);
+  await page
+    .getByLabel("What could be better", { exact: true })
+    .fill("Edited synthetic fact");
+  await page
+    .getByRole("button", { name: "Save coaching", exact: true })
+    .click();
+  await expect(page.locator(".timeline > li").first()).toContainText(
+    "Edited synthetic fact",
+  );
+  const outside = page
+    .locator(".timeline > li")
+    .filter({ hasText: "Synthetic outside conversation" });
+  await expect(outside).toContainText("Logged outside the app");
+  await reviewScreen(page, info, "coaching-v2-history");
+  await outside
+    .getByRole("button", { name: "Add details", exact: true })
+    .click();
+  await page
+    .getByLabel("What went well", { exact: true })
+    .fill("Synthetic detail");
+  await page
+    .getByRole("button", { name: "Save coaching", exact: true })
+    .click();
+  await expect(outside).toContainText("Logged outside the app");
+  await outside.getByRole("button", { name: "Undo", exact: true }).click();
+  await page
+    .getByRole("dialog")
+    .getByRole("button", { name: "Remove coaching", exact: true })
+    .click();
+  await expect(
+    page.getByText("Synthetic outside conversation", { exact: true }),
+  ).toHaveCount(0);
+  await page.getByRole("link", { name: "Follow-ups", exact: true }).click();
+  await page
+    .getByRole("button", { name: "Log follow-up", exact: true })
+    .first()
+    .click();
+  await expect(
+    page.getByRole("combobox", { name: "Type", exact: true }),
+  ).toHaveValue("follow-up");
+  await expect(
+    page.getByLabel("What could be better", { exact: true }),
+  ).toHaveValue(/^This is a follow-up to our coaching on/);
+  await reviewScreen(page, info, "coaching-v2-followup");
+  await page.goto("/settings");
+  const settings = page.locator("#coaching-lists");
+  await expect(
+    settings.getByRole("heading", { name: "Coaching lists", exact: true }),
+  ).toBeVisible();
+  await reviewScreen(page, info, "coaching-v2-settings");
+  await settings.getByLabel("Follow-up days").fill("9");
+  await settings
+    .getByLabel("What could be better")
+    .fill("Punctuality\nCustom synthetic topic");
+  await settings
+    .getByRole("button", { name: "Save coaching lists", exact: true })
+    .click();
+  await expect(page.getByRole("status").last()).toContainText(
+    "Coaching lists saved.",
+  );
+  await page.reload();
+  await expect(
+    page.locator("#coaching-lists").getByLabel("Follow-up days"),
+  ).toHaveValue("9");
+  await expect(
+    page.locator("#coaching-lists").getByLabel("What could be better"),
+  ).toHaveValue("Punctuality\nCustom synthetic topic");
   clean();
 });

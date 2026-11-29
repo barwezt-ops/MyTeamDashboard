@@ -20,6 +20,11 @@ const json = (check: (value: unknown) => boolean, message: string) =>
     }
   }, message);
 const arrayJson = json(Array.isArray, "Invalid JSON array");
+const stringsJson = json(
+  (value) =>
+    Array.isArray(value) && value.every((item) => typeof item === "string"),
+  "Invalid string array",
+);
 export const ownerBackupSchema = z
   .strictObject({
     coachings: z.array(
@@ -40,10 +45,10 @@ export const ownerBackupSchema = z
         objective: text.nullable().default(null),
         went_well: text.nullable().default(null),
         could_be_better: text.nullable().default(null),
-        action_items: arrayJson.nullable().default(null),
+        action_items: stringsJson.nullable().default(null),
         support: text.nullable().default(null),
         expectations: text.nullable().default(null),
-        topics: arrayJson.nullable().default(null),
+        topics: stringsJson.nullable().default(null),
         source: z.enum(["app", "outside"]).default("app"),
         updated_at: stamp.nullable().default(null),
       }),
