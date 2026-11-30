@@ -1,4 +1,13 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { MarkCoached, UndoCoaching } from "../v2/coachingOutside";
+import { coachingEmail } from "../../../server/src/v2/coachingEmail";
+import {
+  followUpDate,
+  followUpPrefill,
+  topicReason,
+  topicMeasure,
+  removeFact,
+} from "../../../server/src/v2/coachingTemplate";
+import { useMemo, useRef, useState, type FormEvent } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import type { CoachingView, PrepView } from "../../../server/src/v2/coaching";
 import {
@@ -6,7 +15,10 @@ import {
   measures,
   reasons,
 } from "../../../server/src/v2/choices";
-import { documentationTable } from "../../../server/src/v2/documents";
+import {
+  documentationTable,
+  coachingExport,
+} from "../../../server/src/v2/documents";
 import { shortDate } from "../../../server/src/v2/templates";
 import { api } from "../api";
 import { Avatar, ProgressRing, SegmentedControl } from "../components/design";
@@ -16,7 +28,11 @@ import { copy, downloadCsv, tableHtml, tableText } from "../v2/copy";
 import { useSave } from "../v2/dialogs";
 import { LoadError, Person, Skeleton, useCopy } from "../v2/parts";
 
-type Go = (view: string, agent?: string) => void;
+type Go = (
+  view: string,
+  agent?: string,
+  extra?: Record<string, string>,
+) => void;
 
 const tabs = [
   ["overview", "Overview"],
@@ -77,8 +93,43 @@ function Overview({ view, go }: { view: CoachingView; go: Go }) {
                     <i key={i} className={i < agent.done ? "done" : ""} />
                   ))}
                   <span>
-                    {agent.done}/{totals.target}
+                    {agent.done} of {totals.target}
                   </span>
+                </div>
+                <span
+                  className={
+                    agent.done >= totals.target
+                      ? "tag good"
+                      : agent.behind
+                        ? "tag warn"
+                        : "tag"
+                  }
+                >
+                  {agent.done >= totals.target
+                    ? "Coached"
+                    : agent.behind
+                      ? "Due"
+                      : "On track"}
+                </span>
+                <div
+                  role="group"
+                  aria-label="Suggested topics"
+                  className="button-row"
+                >
+                  {agent.suggestedTopics.map((topic) => (
+                    <button
+                      key={topic}
+                      type="button"
+                      className="secondary small"
+                      onClick={() =>
+                        go("log", agent.code, {
+                          topics: JSON.stringify([topic]),
+                        })
+                      }
+                    >
+                      {topic}
+                    </button>
+                  ))}
                 </div>
                 <small>
                   {agent.last
@@ -88,6 +139,11 @@ function Overview({ view, go }: { view: CoachingView; go: Go }) {
                   {agent.behind ? " · behind pace" : ""}
                 </small>
                 <div className="button-row">
+                  <MarkCoached
+                    code={agent.code}
+                    today={view.today}
+                    name={agent.name}
+                  />
                   <button
                     type="button"
                     className="secondary small"
@@ -127,7 +183,7 @@ function AgentSelect({
   onChange: (code: string) => void;
   required?: boolean;
 }) {
-  const sorted = [...view.agents].sort((a, b) => a.name.localeCompare(b.name));
+  const sorted = [...view.choices].sort((a, b) => a.name.localeCompare(b.name));
   return (
     <label>
       <span>Agent</span>
@@ -152,6 +208,7 @@ function PrepSheet({ code, go }: { code: string; go: Go }) {
   const result = useView<PrepView>(
     "/v2/coaching/prep/" + encodeURIComponent(code),
   );
+  const [evidence, setEvidence] = useState<string[]>([]);
   const [chosen, setChosen] = useState<string | null>(null);
   const prep = result.data;
   if (!prep)
@@ -177,7 +234,12 @@ function PrepSheet({ code, go }: { code: string; go: Go }) {
             <button
               type="button"
               className="primary small"
-              onClick={() => go("log", prep.code)}
+              onClick={() =>
+                go("log", prep.code, {
+                  topics: JSON.stringify(prep.suggestedTopics),
+                  evidence: JSON.stringify(evidence),
+                })
+              }
             >
               Log this coaching
             </button>
@@ -200,6 +262,24 @@ function PrepSheet({ code, go }: { code: string; go: Go }) {
           ))}
         </div>
       </Section>
+      <Section title="Linked evidence">
+        {prep.evidence.map((item) => (
+          <label className="check" key={item.id}>
+            <input
+              type="checkbox"
+              checked={evidence.includes(item.id)}
+              onChange={(e) =>
+                setEvidence((old) =>
+                  e.target.checked
+                    ? [...old, item.id]
+                    : old.filter((id) => id !== item.id),
+                )
+              }
+            />
+            {item.label}
+          </label>
+        ))}
+      </Section>
       <Section
         title="Questions to ask"
         action={
@@ -220,20 +300,6 @@ function PrepSheet({ code, go }: { code: string; go: Go }) {
     </div>
   );
 }
-
-const blank = (today: string) => ({
-  date: today,
-  type: "corrective" as string,
-  reasons: [] as string[],
-  evidence: [] as string[],
-  whatHappened: "",
-  whatWasSaid: "",
-  nextStep: "",
-  followUpDate: "",
-  acknowledged: false,
-  measure: "none" as string,
-  target: "",
-});
 
 /** Recorded incidents in the cycle of the coaching date. */
 function Evidence({
@@ -274,6 +340,79 @@ const measureLabels: Record<string, string> = {
   breaks: "Days with an exceeded break",
 };
 
+function MultiText({
+  label,
+  choices,
+  value,
+  change,
+}: {
+  label: string;
+  choices: string[];
+  value: string;
+  change: (value: string) => void;
+}) {
+  const ref = useRef<HTMLTextAreaElement>(null);
+  const [selected, setSelected] = useState<string[]>(() =>
+    choices.filter((choice) => value.split("\n").includes(choice)),
+  );
+  return (
+    <fieldset>
+      <legend>{label}</legend>
+      <div className="button-row">
+        {choices.map((choice) => (
+          <button
+            key={choice}
+            type="button"
+            className="secondary small"
+            aria-pressed={selected.includes(choice)}
+            onClick={() => {
+              const on = !selected.includes(choice);
+              setSelected((old) =>
+                on ? [...old, choice] : old.filter((item) => item !== choice),
+              );
+              change(
+                on
+                  ? [value, choice].filter(Boolean).join("\n")
+                  : removeFact(value, choice),
+              );
+            }}
+          >
+            {choice}
+          </button>
+        ))}
+        <button
+          type="button"
+          className="secondary small"
+          onClick={() => ref.current?.focus()}
+        >
+          Other…
+        </button>
+      </div>
+      <label>
+        <span className="visually-hidden">{label}</span>
+        <textarea
+          ref={ref}
+          aria-label={label}
+          value={value}
+          onChange={(e) => change(e.target.value)}
+        />
+      </label>
+      <small className="quiet">No patient details.</small>
+    </fieldset>
+  );
+}
+
+function queryList(value: string | null): string[] {
+  try {
+    const list: unknown = JSON.parse(value || "[]");
+    return Array.isArray(list)
+      ? list.filter((item): item is string => typeof item === "string")
+      : [];
+  } catch {
+    return [];
+  }
+}
+
 function LogForm({
   view,
   code,
@@ -283,195 +422,526 @@ function LogForm({
   code: string;
   go: Go;
 }) {
-  const [draft, setDraft] = useState(() => blank(view.today));
-  const [problem, setProblem] = useState("");
-  const { save, busy, error } = useSave();
-  const set = (patch: Partial<typeof draft>) =>
-    setDraft((old) => ({ ...old, ...patch }));
-  const toggle = (list: string[], value: string, on: boolean) =>
-    on ? [...list, value] : list.filter((item) => item !== value);
-  async function submit(event: FormEvent) {
-    event.preventDefault();
-    setProblem("");
-    if (!draft.reasons.length) return setProblem("Choose at least one reason.");
-    const measured = draft.measure !== "none";
-    if (measured && (!draft.followUpDate || draft.target === ""))
-      return setProblem(
-        "A measured next step needs a limit and a follow-up date.",
-      );
-    const saved = await save(
-      () =>
-        api("/v2/coachings", "POST", {
-          code,
-          date: draft.date,
-          type: draft.type,
-          reasons: draft.reasons,
-          evidence: draft.evidence,
-          whatHappened: draft.whatHappened,
-          whatWasSaid: draft.whatWasSaid,
-          nextStep: draft.nextStep,
-          followUpDate: draft.followUpDate || null,
-          acknowledged: draft.acknowledged,
-          measure: draft.measure,
-          target: measured ? Number(draft.target) : null,
-        }),
-      "Coaching saved.",
-    );
-    if (saved) {
-      setDraft(blank(view.today));
-      go("history", code);
-    }
-  }
+  const [params] = useSearchParams();
+  const prep = useView<PrepView>(
+    "/v2/coaching/prep/" + encodeURIComponent(code),
+  );
+  const editing = view.history.find(
+    (row) => String(row.id) === params.get("edit"),
+  );
+  const previous = params.get("previous")
+    ? view.history.find((row) => String(row.id) === params.get("previous"))
+    : undefined;
+  const key =
+    code +
+    "|" +
+    (editing?.id ?? "") +
+    "|" +
+    (params.get("topics") ?? "") +
+    "|" +
+    (previous?.id ?? "");
   return (
-    <Section title="Log coaching">
-      <form className="record-form log-form" onSubmit={submit}>
-        <div className="form-pair">
-          <AgentSelect
+    <Section title={editing ? "Edit coaching" : "Log coaching"}>
+      <div className="log-agent">
+        <AgentSelect
+          view={view}
+          value={code}
+          required
+          onChange={(next) => go("log", next)}
+        />
+      </div>
+      {code ? (
+        prep.data ? (
+          <TemplateForm
+            key={key}
             view={view}
-            value={code}
-            required
-            onChange={(next) => {
-              set({ evidence: [] });
-              go("log", next);
-            }}
+            prep={prep.data}
+            editing={editing}
+            previous={previous}
+            go={go}
+            params={params}
           />
-          <label>
-            Date
-            <input
-              type="date"
-              required
-              max={view.today}
-              value={draft.date}
-              onChange={(e) => set({ date: e.target.value, evidence: [] })}
-            />
-          </label>
-          <label>
-            Type
-            <select
-              value={draft.type}
-              onChange={(e) => set({ type: e.target.value })}
-            >
-              {coachingTypes.map((type) => (
-                <option key={type}>{type}</option>
-              ))}
-            </select>
-          </label>
-        </div>
-        <fieldset>
-          <legend>Reasons</legend>
-          {reasons.map((reason) => (
-            <label className="check" key={reason}>
-              <input
-                type="checkbox"
-                checked={draft.reasons.includes(reason)}
-                onChange={(e) =>
-                  set({
-                    reasons: toggle(draft.reasons, reason, e.target.checked),
-                  })
-                }
-              />
-              {reason}
-            </label>
-          ))}
-        </fieldset>
-        <fieldset className="evidence">
-          <legend>Linked evidence</legend>
-          {code ? (
-            <Evidence
-              key={code}
-              code={code}
-              date={draft.date || view.today}
-              selected={draft.evidence}
-              onToggle={(id, on) =>
-                set({ evidence: toggle(draft.evidence, id, on) })
-              }
-            />
-          ) : (
-            <p className="quiet">Choose an agent to list recorded incidents.</p>
-          )}
-        </fieldset>
-        <label>
-          What happened
-          <textarea
-            required
-            aria-label="What happened"
-            value={draft.whatHappened}
-            onChange={(e) => set({ whatHappened: e.target.value })}
-          />
-        </label>
-        <label>
-          What was said
-          <textarea
-            aria-label="What was said"
-            value={draft.whatWasSaid}
-            onChange={(e) => set({ whatWasSaid: e.target.value })}
-          />
-        </label>
-        <label>
-          Agreed next step
-          <textarea
-            required
-            aria-label="Agreed next step"
-            value={draft.nextStep}
-            onChange={(e) => set({ nextStep: e.target.value })}
-          />
-        </label>
-        <div className="form-pair">
-          <label>
-            Follow-up date
-            <input
-              type="date"
-              min={draft.date}
-              value={draft.followUpDate}
-              onChange={(e) => set({ followUpDate: e.target.value })}
-            />
-          </label>
-          <label>
-            Measure the next step by
-            <select
-              value={draft.measure}
-              onChange={(e) => set({ measure: e.target.value })}
-            >
-              {measures.map((measure) => (
-                <option key={measure} value={measure}>
-                  {measureLabels[measure]}
-                </option>
-              ))}
-            </select>
-          </label>
-          {draft.measure !== "none" && (
-            <label>
-              Most allowed until the follow-up
-              <input
-                type="number"
-                min={0}
-                step={1}
-                value={draft.target}
-                onChange={(e) => set({ target: e.target.value })}
-              />
-            </label>
-          )}
-        </div>
-        <label className="check">
-          <input
-            type="checkbox"
-            checked={draft.acknowledged}
-            onChange={(e) => set({ acknowledged: e.target.checked })}
-          />
-          Agent acknowledged
-        </label>
-        {(problem || error) && <ErrorNotice>{problem || error}</ErrorNotice>}
-        <div className="button-row">
-          <button className="primary" disabled={busy || !code}>
-            {busy ? "Saving…" : "Save coaching"}
-          </button>
-        </div>
-      </form>
+        ) : prep.error ? (
+          <ErrorNotice retry={prep.reload}>{prep.error}</ErrorNotice>
+        ) : (
+          <Skeleton className="screen-size" label="coaching facts" />
+        )
+      ) : (
+        <Empty>Choose an agent to log coaching.</Empty>
+      )}
     </Section>
   );
 }
 
-function FollowUps({ view }: { view: CoachingView }) {
+function TemplateForm({
+  view,
+  prep,
+  editing,
+  previous,
+  go,
+  params,
+}: {
+  view: CoachingView;
+  prep: PrepView;
+  editing?: CoachingView["history"][number];
+  previous?: CoachingView["history"][number];
+  go: Go;
+  params: URLSearchParams;
+}) {
+  const lists = view.settings.coachingLists;
+  const initialTopics = editing?.topics ?? queryList(params.get("topics"));
+  const initialFacts = initialTopics
+    .map((topic) => prep.facts[topic])
+    .filter(Boolean);
+  if (
+    initialTopics.some((topic) => topicReason(topic) === "quality") &&
+    prep.qaFact
+  )
+    initialFacts.push(prep.qaFact);
+  const last = previous
+    ? {
+        date: previous.date,
+        actionItems: previous.actionItems?.join("; ") ?? previous.nextStep,
+        outcome: previous.step,
+      }
+    : prep.previous;
+  const [draft, setDraft] = useState(() => ({
+    date: editing?.date ?? view.today,
+    type: editing?.type ?? (previous ? "follow-up" : "corrective"),
+    objective: editing?.objective ?? lists.objective[0] ?? "",
+    wentWell: editing?.wentWell ?? editing?.whatWasSaid ?? "",
+    couldBeBetter:
+      editing?.couldBeBetter ??
+      editing?.whatHappened ??
+      (previous && last
+        ? followUpPrefill(last.date, last.actionItems)
+        : initialFacts.join("\n")),
+    actionItems: editing?.actionItems ?? (editing ? [editing.nextStep] : []),
+    support: editing?.support ?? "",
+    expectations: editing?.expectations ?? "",
+    followUpDate: editing
+      ? (editing.followUpDate ?? "")
+      : followUpDate(view.today, view.settings.followUpDays),
+    topics: initialTopics,
+    reasons:
+      editing?.reasons ??
+      ([
+        ...new Set(initialTopics.map(topicReason).filter(Boolean)),
+      ] as string[]),
+    evidence: editing?.evidence ?? queryList(params.get("evidence")),
+    measure:
+      editing?.measure ??
+      initialTopics.map(topicMeasure).find(Boolean) ??
+      "none",
+    target:
+      editing?.target === null || editing?.target === undefined
+        ? initialTopics.some(topicMeasure)
+          ? "0"
+          : ""
+        : String(editing.target),
+    acknowledged: editing?.acknowledged ?? false,
+  }));
+  const [generated, setGenerated] = useState<Record<string, string>>(() =>
+    Object.fromEntries(initialTopics.map((t) => [t, prep.facts[t] ?? ""])),
+  );
+  const [qaGenerated, setQaGenerated] = useState(
+    initialTopics.some((t) => topicReason(t) === "quality")
+      ? prep.qaFact
+      : null,
+  );
+  const { save, busy, error } = useSave();
+  const [problem, setProblem] = useState("");
+  const set = (patch: Partial<typeof draft>) =>
+    setDraft((old) => ({ ...old, ...patch }));
+  const toggle = (values: string[], item: string, on: boolean) =>
+    on
+      ? [...new Set([...values, item])]
+      : values.filter((value) => value !== item);
+  function topic(value: string) {
+    const on = !draft.topics.includes(value);
+    const fact = prep.facts[value];
+    let text = draft.couldBeBetter;
+    if (on && fact) {
+      text = [text, fact].filter(Boolean).join("\n");
+      setGenerated((old) => ({ ...old, [value]: fact }));
+    }
+    if (!on && generated[value]) text = removeFact(text, generated[value]);
+    const topics = toggle(draft.topics, value, on);
+    const quality = topics.some((t) => topicReason(t) === "quality");
+    if (quality && !qaGenerated && prep.qaFact) {
+      text = [text, prep.qaFact].filter(Boolean).join("\n");
+      setQaGenerated(prep.qaFact);
+    }
+    if (!quality && qaGenerated) {
+      text = removeFact(text, qaGenerated);
+      setQaGenerated(null);
+    }
+    const reason = topicReason(value),
+      measure = topicMeasure(value);
+    set({
+      topics,
+      couldBeBetter: text,
+      ...(on && reason ? { reasons: toggle(draft.reasons, reason, true) } : {}),
+      ...(on && measure ? { measure, target: "0" } : {}),
+    });
+  }
+  async function submit(event: FormEvent) {
+    event.preventDefault();
+    setProblem("");
+    if (!draft.reasons.length) return setProblem("Choose at least one reason.");
+    if (
+      draft.measure !== "none" &&
+      (!draft.followUpDate || draft.target === "")
+    )
+      return setProblem(
+        "A measured next step needs a limit and a follow-up date.",
+      );
+    if (
+      await save(
+        () =>
+          api(
+            editing ? "/v2/coachings/" + editing.id : "/v2/coachings",
+            editing ? "PATCH" : "POST",
+            {
+              ...draft,
+              code: prep.code,
+              source: editing?.source ?? "app",
+              followUpDate: draft.followUpDate || null,
+              target: draft.measure === "none" ? null : Number(draft.target),
+              whatHappened: draft.couldBeBetter || "Coaching session",
+              whatWasSaid: draft.wentWell,
+              nextStep: draft.actionItems.join("; ") || "\u2014",
+            },
+          ),
+        "Coaching saved.",
+      )
+    )
+      go("history", prep.code);
+  }
+  return (
+    <form className="record-form log-form" onSubmit={submit}>
+      {draft.type === "follow-up" && last && (
+        <p className="step">{last.outcome.text}</p>
+      )}
+      <div className="form-pair">
+        <label>
+          Coaching date
+          <input
+            type="date"
+            required
+            max={view.today}
+            value={draft.date}
+            onChange={(e) =>
+              set({
+                date: e.target.value,
+                followUpDate: followUpDate(
+                  e.target.value,
+                  view.settings.followUpDays,
+                ),
+                evidence: [],
+              })
+            }
+          />
+        </label>
+        <label>
+          Type
+          <select
+            value={draft.type}
+            onChange={(e) => {
+              const type = e.target.value as typeof draft.type;
+              set({
+                type,
+                ...(type === "follow-up" && last
+                  ? {
+                      couldBeBetter: followUpPrefill(
+                        last.date,
+                        last.actionItems,
+                      ),
+                    }
+                  : {}),
+                ...(type === "recognition"
+                  ? { reasons: toggle(draft.reasons, "recognition", true) }
+                  : {}),
+              });
+            }}
+          >
+            {coachingTypes.map((type) => (
+              <option key={type}>{type}</option>
+            ))}
+          </select>
+        </label>
+        <label>
+          Objective
+          <select
+            value={draft.objective}
+            onChange={(e) => set({ objective: e.target.value })}
+          >
+            <option value="">Choose an objective</option>
+            {[...new Set([...lists.objective, draft.objective])]
+              .filter(Boolean)
+              .map((item) => (
+                <option key={item}>{item}</option>
+              ))}
+          </select>
+        </label>
+      </div>
+      <MultiText
+        label="What went well"
+        choices={lists.wentWell}
+        value={draft.wentWell}
+        change={(wentWell) => set({ wentWell })}
+      />
+      <fieldset>
+        <legend>What could be better</legend>
+        <div className="button-row">
+          {lists.couldBeBetter.map((item) => (
+            <button
+              type="button"
+              key={item}
+              className="secondary small"
+              aria-pressed={draft.topics.includes(item)}
+              onClick={() => topic(item)}
+            >
+              {item}
+            </button>
+          ))}
+          <button
+            type="button"
+            className="secondary small"
+            onClick={() => document.getElementById("coaching-better")?.focus()}
+          >
+            Other…
+          </button>
+        </div>
+        <label>
+          <span className="visually-hidden">What could be better</span>
+          <textarea
+            id="coaching-better"
+            aria-label="What could be better"
+            value={draft.couldBeBetter}
+            onChange={(e) => set({ couldBeBetter: e.target.value })}
+          />
+        </label>
+        <small className="quiet">No patient details.</small>
+      </fieldset>
+      <fieldset>
+        <legend>Action items</legend>
+        <div className="button-row">
+          {lists.actionItems.map((item) => (
+            <button
+              type="button"
+              key={item}
+              className="secondary small"
+              aria-pressed={draft.actionItems.includes(item)}
+              onClick={() =>
+                set({
+                  actionItems: toggle(
+                    draft.actionItems,
+                    item,
+                    !draft.actionItems.includes(item),
+                  ),
+                })
+              }
+            >
+              {item}
+            </button>
+          ))}
+          <button
+            type="button"
+            className="secondary small"
+            onClick={() => set({ actionItems: [...draft.actionItems, ""] })}
+          >
+            Other…
+          </button>
+        </div>
+        <ol>
+          {draft.actionItems.map((item, i) => (
+            <li key={i}>
+              <label>
+                <span className="visually-hidden">Action item {i + 1}</span>
+                <textarea
+                  aria-label={"Action item " + (i + 1)}
+                  required
+                  value={item}
+                  onChange={(e) =>
+                    set({
+                      actionItems: draft.actionItems.map((s, j) =>
+                        j === i ? e.target.value : s,
+                      ),
+                    })
+                  }
+                />
+              </label>
+              <small className="quiet">No patient details.</small>
+              <div className="button-row">
+                <button
+                  type="button"
+                  className="secondary small"
+                  disabled={i === 0}
+                  onClick={() => {
+                    const items = [...draft.actionItems];
+                    [items[i - 1], items[i]] = [items[i], items[i - 1]];
+                    set({ actionItems: items });
+                  }}
+                >
+                  Move up
+                </button>
+                <button
+                  type="button"
+                  className="secondary small"
+                  disabled={i === draft.actionItems.length - 1}
+                  onClick={() => {
+                    const items = [...draft.actionItems];
+                    [items[i + 1], items[i]] = [items[i], items[i + 1]];
+                    set({ actionItems: items });
+                  }}
+                >
+                  Move down
+                </button>
+                <button
+                  type="button"
+                  className="secondary small"
+                  onClick={() =>
+                    set({
+                      actionItems: draft.actionItems.filter((_, j) => j !== i),
+                    })
+                  }
+                >
+                  Remove
+                </button>
+              </div>
+            </li>
+          ))}
+        </ol>
+        <button
+          type="button"
+          className="secondary small"
+          onClick={() => set({ actionItems: [...draft.actionItems, ""] })}
+        >
+          Add action item
+        </button>
+      </fieldset>
+      <label>
+        Support needed
+        <select
+          value={
+            lists.support.includes(draft.support)
+              ? draft.support
+              : draft.support
+                ? "__other"
+                : ""
+          }
+          onChange={(e) =>
+            set({
+              support: e.target.value === "__other" ? " " : e.target.value,
+            })
+          }
+        >
+          <option value="">Choose support</option>
+          {lists.support.map((item) => (
+            <option key={item}>{item}</option>
+          ))}
+          <option value="__other">Other…</option>
+        </select>
+      </label>
+      {draft.support && !lists.support.includes(draft.support) && (
+        <label>
+          Other support
+          <textarea
+            aria-label="Other support"
+            value={draft.support.trimStart()}
+            onChange={(e) => set({ support: e.target.value || " " })}
+          />
+          <small className="quiet">No patient details.</small>
+        </label>
+      )}
+      <MultiText
+        label="Expectations"
+        choices={lists.expectations}
+        value={draft.expectations}
+        change={(expectations) => set({ expectations })}
+      />
+      <div className="form-pair">
+        <label>
+          Follow-up date
+          <input
+            type="date"
+            min={draft.date}
+            value={draft.followUpDate}
+            onChange={(e) => set({ followUpDate: e.target.value })}
+          />
+        </label>
+        <label>
+          Measure the next step by
+          <select
+            value={draft.measure}
+            onChange={(e) => set({ measure: e.target.value })}
+          >
+            {measures.map((item) => (
+              <option key={item} value={item}>
+                {measureLabels[item]}
+              </option>
+            ))}
+          </select>
+        </label>
+        {draft.measure !== "none" && (
+          <label>
+            Most allowed until the follow-up
+            <input
+              type="number"
+              min={0}
+              step={1}
+              value={draft.target}
+              onChange={(e) => set({ target: e.target.value })}
+            />
+          </label>
+        )}
+      </div>
+      <label className="check">
+        <input
+          type="checkbox"
+          checked={draft.acknowledged}
+          onChange={(e) => set({ acknowledged: e.target.checked })}
+        />
+        Agent acknowledged
+      </label>
+      <fieldset>
+        <legend>Reasons</legend>
+        {reasons.map((reason) => (
+          <label className="check" key={reason}>
+            <input
+              type="checkbox"
+              checked={draft.reasons.includes(reason)}
+              onChange={(e) =>
+                set({
+                  reasons: toggle(draft.reasons, reason, e.target.checked),
+                })
+              }
+            />
+            {reason}
+          </label>
+        ))}
+      </fieldset>
+      <fieldset className="evidence">
+        <legend>Linked evidence</legend>
+        <Evidence
+          code={prep.code}
+          date={draft.date}
+          selected={draft.evidence}
+          onToggle={(id, on) =>
+            set({ evidence: toggle(draft.evidence, id, on) })
+          }
+        />
+      </fieldset>
+      {(problem || error) && <ErrorNotice>{problem || error}</ErrorNotice>}
+      <button className="primary" disabled={busy}>
+        {busy ? "Saving…" : "Save coaching"}
+      </button>
+    </form>
+  );
+}
+
+function FollowUps({ view, go }: { view: CoachingView; go: Go }) {
   const { save, error } = useSave();
   const groups = [
     ["overdue", "Overdue"],
@@ -514,6 +984,19 @@ function FollowUps({ view }: { view: CoachingView }) {
                       <span className="tag">{row.state}</span>
                     ) : null}
                     <div className="button-row">
+                      {row.kind === "coaching" && (
+                        <button
+                          type="button"
+                          className="secondary small"
+                          onClick={() =>
+                            go("log", row.code, {
+                              previous: String(row.coachingId),
+                            })
+                          }
+                        >
+                          Log follow-up
+                        </button>
+                      )}
                       {(row.kind === "note"
                         ? ["done"]
                         : row.group === "closed"
@@ -557,6 +1040,55 @@ function FollowUps({ view }: { view: CoachingView }) {
         );
       })}
     </>
+  );
+}
+
+function Email({ row }: { row: CoachingView["history"][number] }) {
+  const run = useCopy();
+  const email = coachingEmail(
+    { name: row.fullName, code: row.code, account: row.account },
+    row,
+  );
+  return (
+    <section aria-label="Email" className="coaching-email">
+      <h4>Email</h4>
+      <div className="button-row">
+        <button
+          type="button"
+          className="secondary small"
+          onClick={() => run(() => copy(email.subject), "Subject copied.")}
+        >
+          Copy subject
+        </button>
+        <button
+          type="button"
+          className="secondary small"
+          onClick={() =>
+            run(() => copy(email.text, email.html), "Email copied.")
+          }
+        >
+          Copy email
+        </button>
+      </div>
+      <details>
+        <summary>Email preview</summary>
+        <p>{email.subject}</p>
+        <p>{email.greeting}</p>
+        <p>{email.intro}</p>
+        <h4>Coaching Template</h4>
+        <table>
+          <tbody>
+            {email.rows.map(([key, value]) => (
+              <tr key={key}>
+                <th scope="row">{key}</th>
+                <td style={{ whiteSpace: "pre-wrap" }}>{value}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        <p>Best regards,</p>
+      </details>
+    </section>
   );
 }
 
@@ -647,10 +1179,7 @@ function History({
             className="secondary small"
             disabled={!rows.length}
             onClick={() =>
-              downloadCsv(
-                "coaching-history.csv",
-                documentationTable(rows, true),
-              )
+              downloadCsv("coaching-history.csv", coachingExport(rows))
             }
           >
             Export CSV
@@ -667,6 +1196,21 @@ function History({
               <li key={row.id}>
                 <div className="timeline-head">
                   <Person name={row.name} code={row.code} />
+                  <button
+                    type="button"
+                    className="secondary small"
+                    onClick={() =>
+                      go("log", row.code, { edit: String(row.id) })
+                    }
+                  >
+                    {row.source === "outside" ? "Add details" : "Edit"}
+                  </button>
+                  {row.source === "outside" && (
+                    <>
+                      <span className="tag">Logged outside the app</span>
+                      <UndoCoaching id={row.id} />
+                    </>
+                  )}
                   <strong>{shortDate(row.date)}</strong>
                   <span className="tag">{row.type}</span>
                   <span className="quiet">{row.reasons.join(", ")}</span>
@@ -679,6 +1223,7 @@ function History({
                     Copy
                   </button>
                 </div>
+                <Email row={row} />
                 <p>{row.whatHappened}</p>
                 {row.whatWasSaid && <p className="quiet">{row.whatWasSaid}</p>}
                 <p>
@@ -705,6 +1250,7 @@ function Fairness({ view }: { view: CoachingView }) {
   const key = period === "This cycle" ? "cycle" : "all";
   const columns = [
     ["coachings", "Coachings"],
+    ["outside", "Outside app"],
     ["corrective", "Corrective"],
     ["recognition", "Recognition"],
     ["followUp", "Follow-up"],
@@ -747,6 +1293,9 @@ function Fairness({ view }: { view: CoachingView }) {
               <tr key={row.code}>
                 <td>
                   <Person name={row.name} code={row.code} />
+                  {row[key].outside > 0 && (
+                    <span className="tag">Logged outside the app</span>
+                  )}
                 </td>
                 {columns.map(([column]) => (
                   <td key={column} className="numeric mono">
@@ -788,10 +1337,10 @@ export function Coaching() {
   const { openAgent } = useShared();
   const tab = params.get("view") ?? "overview";
   const code = params.get("agent") ?? "";
-  const go: Go = (next, agent) =>
+  const go: Go = (next, agent, extra = {}) =>
     setParams(
       Object.fromEntries(
-        Object.entries({ view: next, agent: agent ?? "" }).filter(
+        Object.entries({ view: next, agent: agent ?? "", ...extra }).filter(
           ([, value]) => value,
         ),
       ),
@@ -802,7 +1351,7 @@ export function Coaching() {
     ) : (
       <Skeleton className="screen-size" label="coaching" />
     );
-  const known = view.agents.some((agent) => agent.code === code) ? code : "";
+  const known = view.choices.some((agent) => agent.code === code) ? code : "";
   return (
     <>
       <nav className="tabs" aria-label="Coaching sections">
@@ -845,7 +1394,7 @@ export function Coaching() {
       ) : tab === "log" ? (
         <LogForm view={view} code={known} go={go} />
       ) : tab === "followups" ? (
-        <FollowUps view={view} />
+        <FollowUps view={view} go={go} />
       ) : tab === "history" ? (
         <History view={view} code={known} go={go} />
       ) : tab === "fairness" ? (

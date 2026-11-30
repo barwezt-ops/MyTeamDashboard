@@ -196,6 +196,7 @@ export function profileView(
       id: row.id,
       date: row.date,
       type: row.type,
+      source: row.source,
       reasons: JSON.parse(row.reasons) as string[],
       evidence: JSON.parse(row.evidence) as string[],
       whatHappened: row.what_happened,

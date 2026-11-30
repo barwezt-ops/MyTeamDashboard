@@ -1,3 +1,9 @@
+import { topicReason } from "./coachingTemplate.js";
+import {
+  saveCoaching,
+  undoOutsideCoaching,
+  CoachingOutcomeError,
+} from "./coachingRecords.js";
 // V2 read model and owner-entered records. Notes and coaching text are private:
 // they are never logged and only leave through the backup the owner downloads.
 import { Router, type Response } from "express";
@@ -12,7 +18,6 @@ import {
   readSettings,
   saveSettings,
   settingsPatch,
-  settingsSchema,
 } from "./settings.js";
 import { incidentEvidenceId } from "./incidents.js";
 import { dashboardData } from "./data.js";
@@ -291,18 +296,24 @@ export function v2Routes(db: Db, config: Config, today: () => string) {
   router.patch(
     "/settings",
     endpoint({ body: settingsPatch }, ({ body }, _req, res) => {
-      const next = settingsSchema.parse({
+      const next = saveSettings(db, {
         ...readSettings(db, config.coachingCycleStartDay),
         ...body,
       });
-      saveSettings(db, next);
       res.json(next);
     }),
   );
 
-  router.post(
-    "/coachings",
-    endpoint({ body: coachingSchema }, ({ body }, _req, res) => {
+  const coachingWrite = endpoint(
+    { params: z.strictObject({ id: noteId.optional() }), body: coachingSchema },
+    ({ params, body }, _req, res) => {
+      if (params.id) {
+        const row = db
+          .prepare("SELECT code FROM coachings WHERE id=?")
+          .get(params.id) as { code: string } | undefined;
+        if (!row || row.code !== body.code || !own(row.code))
+          return notFound(res, "Coaching");
+      }
       if (!own(body.code)) return notFound(res, "Agent in your team");
       if (body.date > today())
         return refuse(res, "Coaching date cannot be in the future");
@@ -323,34 +334,79 @@ export function v2Routes(db: Db, config: Config, today: () => string) {
           res,
           "Linked evidence must belong to this agent's recorded facts",
         );
-      const id = db.transaction(() => {
-        const result = db
-          .prepare(
-            "INSERT INTO coachings(code,date,type,reasons,evidence,what_happened,what_was_said,next_step,acknowledged,measure,target,created_at) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
-          )
-          .run(
-            body.code,
-            body.date,
-            body.type,
-            JSON.stringify(body.reasons),
-            JSON.stringify(body.evidence),
-            body.whatHappened,
-            body.whatWasSaid,
-            body.nextStep,
-            Number(body.acknowledged),
-            body.measure,
-            body.target,
-            new Date().toISOString(),
-          );
-        if (body.followUpDate)
-          db.prepare(
-            "INSERT INTO coaching_followups(coaching_id,code,date) VALUES (?,?,?)",
-          ).run(result.lastInsertRowid, body.code, body.followUpDate);
-        return Number(result.lastInsertRowid);
-      })();
-      res.status(201).json({ id });
+      try {
+        const id = saveCoaching(db, body, params.id);
+        res.status(params.id ? 200 : 201).json({ id });
+      } catch (error) {
+        if (error instanceof CoachingOutcomeError)
+          return refuse(res, error.message);
+        throw error;
+      }
+    },
+  );
+  router.post(
+    "/coachings/outside",
+    endpoint(
+      {
+        body: z.strictObject({
+          code,
+          date: day,
+          type: z
+            .enum(["corrective", "recognition", "follow-up"])
+            .default("corrective"),
+          topic: z.string().trim().max(200).default(""),
+          note: z
+            .string()
+            .trim()
+            .max(1000)
+            .refine((s) => !/[\r\n]/.test(s), "Use one line")
+            .default(""),
+        }),
+      },
+      ({ body }, _req, res) => {
+        if (!own(body.code)) return notFound(res, "Agent in your team");
+        if (body.date > today())
+          return refuse(res, "Coaching date cannot be in the future");
+        const reason = topicReason(body.topic);
+        const id = saveCoaching(db, {
+          code: body.code,
+          date: body.date,
+          type: body.type,
+          source: "outside",
+          reasons:
+            body.type === "recognition"
+              ? ["recognition"]
+              : reason
+                ? [reason]
+                : [],
+          evidence: [],
+          whatHappened: body.note || "Logged outside the app",
+          whatWasSaid: "",
+          nextStep: "\u2014",
+          couldBeBetter: body.note,
+          wentWell: "",
+          actionItems: [],
+          topics: body.topic ? [body.topic] : [],
+          followUpDate: null,
+          acknowledged: false,
+          measure: "none",
+          target: null,
+        });
+        res.status(201).json({ id });
+      },
+    ),
+  );
+  router.delete(
+    "/coachings/:id",
+    endpoint({ params: idParams }, ({ params }, _req, res) => {
+      if (!owned("coachings", params.id)) return notFound(res, "Coaching");
+      if (!undoOutsideCoaching(db, params.id))
+        return refuse(res, "App-logged coachings cannot be removed");
+      res.sendStatus(204);
     }),
   );
+  router.post("/coachings", coachingWrite);
+  router.patch("/coachings/:id", coachingWrite);
   router.patch(
     "/followups/:id",
     endpoint(

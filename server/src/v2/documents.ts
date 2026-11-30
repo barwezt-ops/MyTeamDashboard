@@ -200,3 +200,41 @@ export function documentationTable(rows: Documented[], csv = false) {
     ]),
   };
 }
+
+/** Explicit owner export includes template details; documentation copy keeps its existing layout. */
+export function coachingExport(
+  rows: import("./coaching.js").CoachingView["history"],
+) {
+  const table = documentationTable(rows, true);
+  return {
+    headers: [
+      ...table.headers,
+      "Code",
+      "Objective",
+      "What went well",
+      "What could be better",
+      "Action items",
+      "Support needed",
+      "Expectations",
+      "Topics",
+      "Source",
+      "Updated at",
+    ],
+    rows: table.rows.map((cells, i) => {
+      const row = rows[i];
+      return [
+        ...cells,
+        row.code,
+        row.objective ?? "",
+        row.wentWell ?? "",
+        row.couldBeBetter ?? "",
+        JSON.stringify(row.actionItems),
+        row.support ?? "",
+        row.expectations ?? "",
+        JSON.stringify(row.topics),
+        row.source,
+        row.updatedAt ?? "",
+      ];
+    }),
+  };
+}

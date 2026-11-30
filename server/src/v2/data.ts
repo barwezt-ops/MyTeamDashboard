@@ -42,6 +42,15 @@ export type CoachingRow = {
   measure: string;
   target: number | null;
   created_at: string;
+  objective: string | null;
+  went_well: string | null;
+  could_be_better: string | null;
+  action_items: string | null;
+  support: string | null;
+  expectations: string | null;
+  topics: string | null;
+  source: "app" | "outside";
+  updated_at: string | null;
 };
 export type FollowUp = {
   id: number;
@@ -121,7 +130,9 @@ export function dashboardData(
     ).map((row) => [row.code + "|" + row.date, JSON.parse(row.fields)]),
   );
   const coachingsFor = groupByCode(
-    all<CoachingRow>("SELECT * FROM coachings ORDER BY date DESC,id DESC"),
+    all<CoachingRow>(
+      "SELECT c.id,c.code,c.date,c.type,c.reasons,c.evidence,c.what_happened,c.what_was_said,c.next_step,c.acknowledged,c.measure,c.target,c.created_at,d.objective,d.went_well,d.could_be_better,d.action_items,d.support,d.expectations,d.topics,COALESCE(d.source,'app') AS source,d.updated_at FROM coachings c LEFT JOIN coaching_details d ON d.coaching_id=c.id ORDER BY c.date DESC,c.id DESC",
+    ),
   );
   const followUpsFor = groupByCode(
     all<FollowUp>("SELECT * FROM coaching_followups ORDER BY date,id"),
@@ -197,6 +208,7 @@ export function dashboardData(
 
     const coaching = coachingsFor(code);
     const followUps = followUpsFor(code);
+    // Only owner-entered coachings (app or outside) count. QA sessions never feed this KPI.
     const done = coaching.filter((row) => within(row.date, cycle)).length;
     const expected = expectedCoachings(
       settings.coachingTarget,

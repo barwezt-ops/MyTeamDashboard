@@ -188,7 +188,14 @@ const snapshotKey = (row: Rows["rosterSnapshots"][number]) =>
 function flatOwner(owner: Rows["owner"]) {
   return Object.entries(owner ?? {}).flatMap(([kind, rows]) =>
     rows.map((row) => ({
-      key: kind + ":" + ("id" in row ? row.id : row.key),
+      key:
+        kind +
+        ":" +
+        ("id" in row
+          ? row.id
+          : "coaching_id" in row
+            ? row.coaching_id
+            : row.key),
       value: row,
     })),
   );

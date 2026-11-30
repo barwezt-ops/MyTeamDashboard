@@ -4,6 +4,8 @@ import { z } from "zod";
 import type { Db } from "../db/db.js";
 import { coachingTypes, followUpStates, measures, reasons } from "./choices.js";
 
+import { coachingLists } from "./coachingTemplate.js";
+
 const count = z.number().int().positive().nullable().default(null);
 const fields = z.strictObject({
   excludedFinalStatuses: z
@@ -32,6 +34,35 @@ const fields = z.strictObject({
   absentDays: count,
   qaBelow: z.number().min(0).max(100).nullable().default(null),
   noQaDays: count,
+  coachingLists: z
+    .strictObject({
+      objective: z
+        .array(z.string().trim().min(1).max(200))
+        .max(100)
+        .default(coachingLists.objective),
+      couldBeBetter: z
+        .array(z.string().trim().min(1).max(200))
+        .max(100)
+        .default(coachingLists.couldBeBetter),
+      wentWell: z
+        .array(z.string().trim().min(1).max(200))
+        .max(100)
+        .default(coachingLists.wentWell),
+      actionItems: z
+        .array(z.string().trim().min(1).max(10000))
+        .max(100)
+        .default(coachingLists.actionItems),
+      support: z
+        .array(z.string().trim().min(1).max(10000))
+        .max(100)
+        .default(coachingLists.support),
+      expectations: z
+        .array(z.string().trim().min(1).max(10000))
+        .max(100)
+        .default(coachingLists.expectations),
+    })
+    .default(coachingLists),
+  followUpDays: z.number().int().min(0).max(365).default(7),
   coachingTarget: z.number().int().min(1).max(31).default(2),
   staffing: z
     .record(z.string().min(1).max(100), z.number().int().nonnegative())
@@ -71,6 +102,10 @@ const fields = z.strictObject({
     .max(20)
     .default([]),
 });
+export const coachingPreferencesSchema = fields.pick({
+  coachingLists: true,
+  followUpDays: true,
+});
 export const settingsSchema = fields.refine(
   (s) => (s.missingDays === null) === (s.missingWindowDays === null),
   "Set both missing days and its window",
@@ -86,12 +121,26 @@ export function readSettings(db: Db, cycleStartDay = 21): V2Settings {
   const row = db
     .prepare("SELECT value FROM owner_settings WHERE key='v2'")
     .get() as { value: string } | undefined;
-  return settingsSchema.parse(row ? JSON.parse(row.value) : { cycleStartDay });
+  const preferences = db
+    .prepare("SELECT value FROM coaching_preferences WHERE id=1")
+    .get() as { value: string } | undefined;
+  return settingsSchema.parse({
+    ...(row ? JSON.parse(row.value) : { cycleStartDay }),
+    ...(preferences ? JSON.parse(preferences.value) : {}),
+  });
 }
 export function saveSettings(db: Db, settings: V2Settings) {
-  db.prepare(
-    "INSERT INTO owner_settings(key,value) VALUES ('v2',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
-  ).run(JSON.stringify(settings));
+  const validated = settingsSchema.parse(settings);
+  const { coachingLists, followUpDays, ...legacy } = validated;
+  db.transaction(() => {
+    db.prepare(
+      "INSERT INTO owner_settings(key,value) VALUES ('v2',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+    ).run(JSON.stringify(legacy));
+    db.prepare(
+      "INSERT INTO coaching_preferences(id,value) VALUES (1,?) ON CONFLICT(id) DO UPDATE SET value=excluded.value",
+    ).run(JSON.stringify({ coachingLists, followUpDays }));
+  })();
+  return validated;
 }
 
 export { reasons, coachingTypes, measures, followUpStates };
@@ -110,6 +159,22 @@ export const coachingSchema = z
       .array(z.string().max(300))
       .max(100)
       .refine(unique, "Duplicate evidence"),
+    objective: z.string().max(200).nullable().optional(),
+    wentWell: z.string().max(10000).nullable().optional(),
+    couldBeBetter: z.string().max(10000).nullable().optional(),
+    actionItems: z
+      .array(z.string().trim().min(1).max(10000))
+      .max(100)
+      .nullable()
+      .optional(),
+    support: z.string().max(10000).nullable().optional(),
+    expectations: z.string().max(10000).nullable().optional(),
+    topics: z
+      .array(z.string().trim().min(1).max(200))
+      .max(100)
+      .nullable()
+      .optional(),
+    source: z.enum(["app", "outside"]).default("app"),
     whatHappened: z.string().trim().min(1).max(10000),
     whatWasSaid: z.string().max(10000),
     nextStep: z.string().trim().min(1).max(10000),

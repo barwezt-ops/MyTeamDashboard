@@ -46,6 +46,8 @@ import {
 const db = openDb(":memory:");
 afterEach(() => {
   for (const table of [
+    "coaching_details",
+    "coaching_preferences",
     "coaching_followups",
     "coachings",
     "private_notes",
@@ -360,7 +362,7 @@ describe("flags", () => {
   it("puts due follow-ups and coaching pace under SOON", () => {
     seedV2Fixture(db);
     db.prepare(
-      "INSERT INTO coachings VALUES (1,'99001','2026-11-12','corrective','[\"attendance\"]','[]','Sample fact','','Logged in by 15:40',1,'none',NULL,'2026-11-12T12:00:00Z')",
+      "INSERT INTO coachings(id,code,date,type,reasons,evidence,what_happened,what_was_said,next_step,acknowledged,measure,target,created_at) VALUES (1,'99001','2026-11-12','corrective','[\"attendance\"]','[]','Sample fact','','Logged in by 15:40',1,'none',NULL,'2026-11-12T12:00:00Z')",
     ).run();
     db.prepare(
       "INSERT INTO coaching_followups VALUES (1,1,'99001','2026-11-20','open')",
@@ -446,7 +448,7 @@ describe("flags", () => {
     expect(open("2026-11-20")).toBe(true);
     // Logging the first one does not hide the second falling due.
     db.prepare(
-      "INSERT INTO coachings VALUES (9,'99002','2026-11-06','corrective','[\"attendance\"]','[]','Sample fact','','Sample step',1,'none',NULL,'2026-11-06T12:00:00Z')",
+      "INSERT INTO coachings(id,code,date,type,reasons,evidence,what_happened,what_was_said,next_step,acknowledged,measure,target,created_at) VALUES (9,'99002','2026-11-06','corrective','[\"attendance\"]','[]','Sample fact','','Sample step',1,'none',NULL,'2026-11-06T12:00:00Z')",
     ).run();
     expect(open("2026-11-19")).toBe(false);
     expect(open("2026-11-20")).toBe(true);
@@ -730,7 +732,7 @@ describe("QA scaffolding", () => {
 it("backs up and restores every owner record, keeping them for older files", () => {
   seedV2Fixture(db);
   db.prepare(
-    "INSERT INTO coachings VALUES (1,'99001','2026-11-19','recognition','[\"recognition\"]','[]','Sample fact','','Sample step',1,'none',NULL,'2026-11-19T12:00:00Z')",
+    "INSERT INTO coachings(id,code,date,type,reasons,evidence,what_happened,what_was_said,next_step,acknowledged,measure,target,created_at) VALUES (1,'99001','2026-11-19','recognition','[\"recognition\"]','[]','Sample fact','','Sample step',1,'none',NULL,'2026-11-19T12:00:00Z')",
   ).run();
   db.prepare(
     "INSERT INTO coaching_followups VALUES (1,1,'99001','2026-11-21','open')",
@@ -753,6 +755,8 @@ it("backs up and restores every owner record, keeping them for older files", () 
   restoreBackup(db, parseBackup(Buffer.from(JSON.stringify(legacy))));
   expect(db.prepare("SELECT COUNT(*) FROM coachings").pluck().get()).toBe(1);
   for (const table of [
+    "coaching_details",
+    "coaching_preferences",
     "coaching_followups",
     "coachings",
     "private_notes",

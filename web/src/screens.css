@@ -1739,3 +1739,52 @@ ol.timeline.panel-body {
   border-radius: 50%;
   padding: 0 2px;
 }
+
+.log-form button[aria-pressed="true"] {
+  background: var(--forest);
+  color: white;
+}
+.coaching-email table {
+  width: 100%;
+  table-layout: fixed;
+}
+.coaching-email td,
+.coaching-email th {
+  overflow-wrap: anywhere;
+  text-align: left;
+}
+
+.log-form button[aria-pressed] {
+  white-space: normal;
+  max-width: 100%;
+  height: auto;
+  text-align: left;
+}
+.log-form fieldset > .button-row,
+.log-form fieldset > label:not(.check),
+.log-form fieldset > small,
+.log-form fieldset > ol {
+  width: 100%;
+  min-width: 0;
+}
+.log-form textarea {
+  min-height: 110px;
+}
+.log-agent {
+  padding: 0 18px 12px;
+  max-width: 860px;
+}
+.log-agent label {
+  display: grid;
+  gap: 4px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.log-agent select {
+  width: 100%;
+}
+
+.log-form fieldset > ol {
+  list-style: decimal;
+  padding-left: 24px;
+}
