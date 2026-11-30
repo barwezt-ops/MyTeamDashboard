@@ -1,5 +1,9 @@
 import { topicReason } from "./coachingTemplate.js";
-import { saveCoaching, undoOutsideCoaching } from "./coachingRecords.js";
+import {
+  saveCoaching,
+  undoOutsideCoaching,
+  CoachingOutcomeError,
+} from "./coachingRecords.js";
 // V2 read model and owner-entered records. Notes and coaching text are private:
 // they are never logged and only leave through the backup the owner downloads.
 import { Router, type Response } from "express";
@@ -14,7 +18,6 @@ import {
   readSettings,
   saveSettings,
   settingsPatch,
-  settingsSchema,
 } from "./settings.js";
 import { incidentEvidenceId } from "./incidents.js";
 import { dashboardData } from "./data.js";
@@ -293,11 +296,10 @@ export function v2Routes(db: Db, config: Config, today: () => string) {
   router.patch(
     "/settings",
     endpoint({ body: settingsPatch }, ({ body }, _req, res) => {
-      const next = settingsSchema.parse({
+      const next = saveSettings(db, {
         ...readSettings(db, config.coachingCycleStartDay),
         ...body,
       });
-      saveSettings(db, next);
       res.json(next);
     }),
   );
@@ -332,8 +334,14 @@ export function v2Routes(db: Db, config: Config, today: () => string) {
           res,
           "Linked evidence must belong to this agent's recorded facts",
         );
-      const id = saveCoaching(db, body, params.id);
-      res.status(params.id ? 200 : 201).json({ id });
+      try {
+        const id = saveCoaching(db, body, params.id);
+        res.status(params.id ? 200 : 201).json({ id });
+      } catch (error) {
+        if (error instanceof CoachingOutcomeError)
+          return refuse(res, error.message);
+        throw error;
+      }
     },
   );
   router.post(

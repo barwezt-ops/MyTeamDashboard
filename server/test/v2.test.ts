@@ -46,6 +46,8 @@ import {
 const db = openDb(":memory:");
 afterEach(() => {
   for (const table of [
+    "coaching_details",
+    "coaching_preferences",
     "coaching_followups",
     "coachings",
     "private_notes",
@@ -753,6 +755,8 @@ it("backs up and restores every owner record, keeping them for older files", () 
   restoreBackup(db, parseBackup(Buffer.from(JSON.stringify(legacy))));
   expect(db.prepare("SELECT COUNT(*) FROM coachings").pluck().get()).toBe(1);
   for (const table of [
+    "coaching_details",
+    "coaching_preferences",
     "coaching_followups",
     "coachings",
     "private_notes",

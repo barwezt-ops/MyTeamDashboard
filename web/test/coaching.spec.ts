@@ -287,3 +287,57 @@ test("coaching v2: chips, email, edit, outside coaching and settings", async ({
   ).toHaveValue("Punctuality\nCustom synthetic topic");
   clean();
 });
+
+test("settings preserve the next edit when the post-save refresh arrives late", async ({
+  page,
+}) => {
+  const clean = await openTeam(page, "/settings");
+  const window = page.getByLabel("\u2026within the last days");
+  await expect(window).toHaveValue("5");
+  let release!: () => void, held!: () => void;
+  const refreshGate = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  const refreshHeld = new Promise<void>((resolve) => {
+    held = resolve;
+  });
+  await page.route("**/api/v2/settings", async (route) => {
+    if (route.request().method() !== "GET") return route.continue();
+    const response = await route.fetch(),
+      settings = await response.json();
+    held();
+    await refreshGate;
+    // A different preference proves that this late response has been applied.
+    await route.fulfill({ response, json: { ...settings, followUpDays: 19 } });
+  });
+  try {
+    await page.getByLabel("Lateness incidents in a cycle").fill("5");
+    await page
+      .getByRole("button", { name: "Save flags and thresholds" })
+      .click();
+    await expect(page.getByRole("status")).toContainText("Thresholds saved.");
+    await refreshHeld;
+    await window.fill("");
+    release();
+    await expect(
+      page.locator("#coaching-lists").getByLabel("Follow-up days"),
+    ).toHaveValue("19");
+    await expect(window).toHaveValue("");
+    await page
+      .getByRole("button", { name: "Save flags and thresholds" })
+      .click();
+    await expect(page.getByRole("alert")).toContainText(
+      "Set both missing days and its window",
+    );
+    const persisted = await (await page.request.get("/api/v2/settings")).json();
+    expect(persisted).toMatchObject({
+      missingDays: 3,
+      missingWindowDays: 5,
+      followUpDays: 7,
+    });
+  } finally {
+    release();
+    await page.unrouteAll({ behavior: "wait" });
+  }
+  clean();
+});

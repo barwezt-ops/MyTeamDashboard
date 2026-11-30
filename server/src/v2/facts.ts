@@ -104,11 +104,13 @@ const disqualifying: Status[] = [
   "1st Half Forced UPL",
   "2nd Half Forced UPL",
 ];
+export const isDisqualifyingAbsence = (day: DayFacts) =>
+  disqualifying.includes(day.status);
 export const breaksPerfectAttendance = (day: DayFacts) =>
   isLate(day) ||
   isMissing(day) ||
   day.absence !== null ||
-  disqualifying.includes(day.status);
+  isDisqualifyingAbsence(day);
 
 export const sum = (
   days: DayFacts[],

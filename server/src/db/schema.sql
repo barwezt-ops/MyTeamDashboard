@@ -67,6 +67,17 @@ CREATE TABLE IF NOT EXISTS coachings (
   what_was_said TEXT NOT NULL, next_step TEXT NOT NULL, acknowledged INTEGER NOT NULL CHECK(acknowledged IN (0,1)),
   measure TEXT NOT NULL DEFAULT 'none', target REAL, created_at TEXT NOT NULL
 );
+-- Keep coachings unchanged so the prior release can still SELECT * into its strict backup schema.
+CREATE TABLE IF NOT EXISTS coaching_details (
+  coaching_id INTEGER PRIMARY KEY REFERENCES coachings(id),
+  objective TEXT, went_well TEXT, could_be_better TEXT, action_items TEXT,
+  support TEXT, expectations TEXT, topics TEXT,
+  source TEXT NOT NULL DEFAULT 'app' CHECK(source IN ('app','outside')), updated_at TEXT
+);
+-- New preferences stay outside the prior release's strict owner_settings JSON.
+CREATE TABLE IF NOT EXISTS coaching_preferences (
+  id INTEGER PRIMARY KEY CHECK(id=1), value TEXT NOT NULL
+);
 CREATE TABLE IF NOT EXISTS coaching_followups (
   id INTEGER PRIMARY KEY AUTOINCREMENT, coaching_id INTEGER NOT NULL REFERENCES coachings(id),
   code TEXT NOT NULL, date TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'open' CHECK(state IN ('open','done','kept','not kept'))

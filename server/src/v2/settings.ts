@@ -102,6 +102,10 @@ const fields = z.strictObject({
     .max(20)
     .default([]),
 });
+export const coachingPreferencesSchema = fields.pick({
+  coachingLists: true,
+  followUpDays: true,
+});
 export const settingsSchema = fields.refine(
   (s) => (s.missingDays === null) === (s.missingWindowDays === null),
   "Set both missing days and its window",
@@ -117,12 +121,26 @@ export function readSettings(db: Db, cycleStartDay = 21): V2Settings {
   const row = db
     .prepare("SELECT value FROM owner_settings WHERE key='v2'")
     .get() as { value: string } | undefined;
-  return settingsSchema.parse(row ? JSON.parse(row.value) : { cycleStartDay });
+  const preferences = db
+    .prepare("SELECT value FROM coaching_preferences WHERE id=1")
+    .get() as { value: string } | undefined;
+  return settingsSchema.parse({
+    ...(row ? JSON.parse(row.value) : { cycleStartDay }),
+    ...(preferences ? JSON.parse(preferences.value) : {}),
+  });
 }
 export function saveSettings(db: Db, settings: V2Settings) {
-  db.prepare(
-    "INSERT INTO owner_settings(key,value) VALUES ('v2',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
-  ).run(JSON.stringify(settings));
+  const validated = settingsSchema.parse(settings);
+  const { coachingLists, followUpDays, ...legacy } = validated;
+  db.transaction(() => {
+    db.prepare(
+      "INSERT INTO owner_settings(key,value) VALUES ('v2',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
+    ).run(JSON.stringify(legacy));
+    db.prepare(
+      "INSERT INTO coaching_preferences(id,value) VALUES (1,?) ON CONFLICT(id) DO UPDATE SET value=excluded.value",
+    ).run(JSON.stringify({ coachingLists, followUpDays }));
+  })();
+  return validated;
 }
 
 export { reasons, coachingTypes, measures, followUpStates };

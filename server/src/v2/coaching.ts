@@ -9,6 +9,7 @@ import type { DashboardData, V2Agent } from "./data.js";
 import {
   isLate,
   isMissing,
+  isDisqualifyingAbsence,
   sum,
   waiverLabels,
   type DayFacts,
@@ -240,9 +241,7 @@ export function prepView(data: DashboardData, code: string) {
   );
   const late = days.filter(isLate);
   const missing = days.filter(isMissing);
-  const absent = days.filter((day) =>
-    ["Absent", "Sick", "Casual", "UPL"].some((s) => day.status.includes(s)),
-  );
+  const absent = days.filter(isDisqualifyingAbsence);
   const breaks = days.filter((day) => day.breakExceeded);
   const section = (title: string, summary: string, lines: string[]) => ({
     title,
@@ -435,11 +434,7 @@ export function coachingFacts(data: DashboardData, agent: V2Agent) {
     );
   const violations = incidents("breaks"),
     roaming = incidents("roaming");
-  const absent = days.filter((day) =>
-    ["Absent", "UPL", "Casual", "Sick"].some((status) =>
-      day.status.includes(status),
-    ),
-  );
+  const absent = days.filter(isDisqualifyingAbsence);
   const absences = new Map<string, number>();
   for (const day of absent) {
     const label = day.absence ?? (day.raw.trim() || day.status);
@@ -459,8 +454,8 @@ export function coachingFacts(data: DashboardData, agent: V2Agent) {
   const facts: Record<string, string> = {
     [topics[0]]: late.length
       ? "Punctuality. " +
-        late.length +
-        " late incidents (" +
+        say.plural(late.length, "late incident") +
+        " (" +
         clock(sum(late, "late")) +
         " total lateness) this cycle."
       : "Punctuality.",
@@ -471,8 +466,7 @@ export function coachingFacts(data: DashboardData, agent: V2Agent) {
       : "Missing time.",
     [topics[2]]: breaks.length
       ? "Break exceeding. Exceeded on " +
-        breaks.length +
-        " days" +
+        say.plural(breaks.length, "day") +
         (breaks.every((day) => day.breakMinutes !== null)
           ? " (" +
             Math.round(sum(breaks, "breakMinutes")) +
@@ -481,7 +475,7 @@ export function coachingFacts(data: DashboardData, agent: V2Agent) {
         " this cycle."
       : "Break exceeding.",
     [topics[3]]: violations.length
-      ? "Break violations. " +
+      ? (violations.length === 1 ? "Break violation. " : "Break violations. ") +
         violations.length +
         " this cycle: " +
         dates(violations) +

@@ -1,6 +1,12 @@
 // The settings the owner controls in the app. Every threshold says whether it
 // is set.
-import { useState, type FormEvent, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useState,
+  type FormEvent,
+  type ReactNode,
+} from "react";
 import type { V2Settings } from "../../../server/src/v2/settings";
 import type { BoardView } from "../../../server/src/v2/board";
 import {
@@ -19,6 +25,9 @@ import { ErrorNotice, Loading, Section } from "../components/ui";
 import { useView } from "../v2/context";
 import { useSave } from "../v2/dialogs";
 import { Corrections } from "../v2/corrections";
+
+// Apply accepted settings before the success toast, so a later refresh cannot reset the next edit.
+const SettingsSaved = createContext<(settings: V2Settings) => void>(() => {});
 
 const show = (value: number | null) => (value === null ? "" : String(value));
 const read = (value: string) => (value.trim() === "" ? null : Number(value));
@@ -41,10 +50,14 @@ function SaveForm({
   children: ReactNode;
 }) {
   const { save, busy, error } = useSave();
+  const saved = useContext(SettingsSaved);
   function submit(event: FormEvent) {
     event.preventDefault();
     if (validation) return;
-    void save(() => api("/v2/settings", "PATCH", values()), done);
+    void save(async () => {
+      const next = await api<V2Settings>("/v2/settings", "PATCH", values());
+      saved(next);
+    }, done);
   }
   return (
     <div id={id}>
@@ -581,36 +594,38 @@ export function OwnerSettings({
   const key = (...fields: (keyof V2Settings)[]) =>
     JSON.stringify(fields.map((field) => [field, saved[field]]));
   return (
-    <div className="owner-settings">
-      <CoachingSettings
-        key={key("coachingLists", "followUpDays")}
-        settings={saved}
-      />
-      <Corrections />
-      <ExcludedStatuses key={key("excludedFinalStatuses")} settings={saved} />
-      <DepartmentNames key={key("departmentNames")} settings={saved} />
-      <Thresholds
-        key={key(...thresholds.map(([field]) => field), "coachingTarget")}
-        settings={saved}
-      />
-      <Cycle
-        key={key("cycleStartDay", "attendanceHours")}
-        settings={saved}
-        configHours={configHours}
-      />
-      <Staffing
-        key={key("staffing")}
-        settings={saved}
-        lines={queues.data.board
-          .map((queue) => queue.line)
-          .filter((line) => line !== noLine)}
-      />
-      <ReportTemplate key={key("reportTemplate")} settings={saved} />
-      <EmailLayout
-        key={key("reportAccount", "emailSubject")}
-        settings={saved}
-      />
-      <MprLayout key={key("mprTemplate")} settings={saved} />
-    </div>
+    <SettingsSaved.Provider value={(next) => settings.update(() => next)}>
+      <div className="owner-settings">
+        <CoachingSettings
+          key={key("coachingLists", "followUpDays")}
+          settings={saved}
+        />
+        <Corrections />
+        <ExcludedStatuses key={key("excludedFinalStatuses")} settings={saved} />
+        <DepartmentNames key={key("departmentNames")} settings={saved} />
+        <Thresholds
+          key={key(...thresholds.map(([field]) => field), "coachingTarget")}
+          settings={saved}
+        />
+        <Cycle
+          key={key("cycleStartDay", "attendanceHours")}
+          settings={saved}
+          configHours={configHours}
+        />
+        <Staffing
+          key={key("staffing")}
+          settings={saved}
+          lines={queues.data.board
+            .map((queue) => queue.line)
+            .filter((line) => line !== noLine)}
+        />
+        <ReportTemplate key={key("reportTemplate")} settings={saved} />
+        <EmailLayout
+          key={key("reportAccount", "emailSubject")}
+          settings={saved}
+        />
+        <MprLayout key={key("mprTemplate")} settings={saved} />
+      </div>
+    </SettingsSaved.Provider>
   );
 }

@@ -130,7 +130,9 @@ export function dashboardData(
     ).map((row) => [row.code + "|" + row.date, JSON.parse(row.fields)]),
   );
   const coachingsFor = groupByCode(
-    all<CoachingRow>("SELECT * FROM coachings ORDER BY date DESC,id DESC"),
+    all<CoachingRow>(
+      "SELECT c.id,c.code,c.date,c.type,c.reasons,c.evidence,c.what_happened,c.what_was_said,c.next_step,c.acknowledged,c.measure,c.target,c.created_at,d.objective,d.went_well,d.could_be_better,d.action_items,d.support,d.expectations,d.topics,COALESCE(d.source,'app') AS source,d.updated_at FROM coachings c LEFT JOIN coaching_details d ON d.coaching_id=c.id ORDER BY c.date DESC,c.id DESC",
+    ),
   );
   const followUpsFor = groupByCode(
     all<FollowUp>("SELECT * FROM coaching_followups ORDER BY date,id"),

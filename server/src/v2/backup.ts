@@ -6,6 +6,7 @@ import {
   followUpStates,
   measures,
   settingsSchema,
+  coachingPreferencesSchema,
 } from "./settings.js";
 
 const text = z.string().max(100000),
@@ -42,17 +43,36 @@ export const ownerBackupSchema = z
         measure: z.enum(measures),
         target: z.number().nonnegative().nullable(),
         created_at: stamp,
-        objective: text.nullable().default(null),
-        went_well: text.nullable().default(null),
-        could_be_better: text.nullable().default(null),
-        action_items: stringsJson.nullable().default(null),
-        support: text.nullable().default(null),
-        expectations: text.nullable().default(null),
-        topics: stringsJson.nullable().default(null),
-        source: z.enum(["app", "outside"]).default("app"),
-        updated_at: stamp.nullable().default(null),
       }),
     ),
+    coachingDetails: z
+      .array(
+        z.strictObject({
+          coaching_id: id,
+          objective: text.nullable().default(null),
+          went_well: text.nullable().default(null),
+          could_be_better: text.nullable().default(null),
+          action_items: stringsJson.nullable().default(null),
+          support: text.nullable().default(null),
+          expectations: text.nullable().default(null),
+          topics: stringsJson.nullable().default(null),
+          source: z.enum(["app", "outside"]).default("app"),
+          updated_at: stamp.nullable().default(null),
+        }),
+      )
+      .default([]),
+    coachingPreferences: z
+      .array(
+        z.strictObject({
+          id: z.literal(1),
+          value: json(
+            (value) => coachingPreferencesSchema.safeParse(value).success,
+            "Invalid coaching preferences",
+          ),
+        }),
+      )
+      .max(1)
+      .default([]),
     followups: z.array(
       z.strictObject({
         id,
@@ -112,6 +132,21 @@ export const ownerBackupSchema = z
     ])
       if (new Set(rows.map((r) => r.id)).size !== rows.length)
         ctx.addIssue({ code: "custom", message: "Duplicate owner records" });
+    if (
+      new Set(v.coachingDetails.map((row) => row.coaching_id)).size !==
+      v.coachingDetails.length
+    )
+      ctx.addIssue({ code: "custom", message: "Duplicate coaching details" });
+    if (
+      v.coachingDetails.some(
+        (row) =>
+          !v.coachings.some((coaching) => coaching.id === row.coaching_id),
+      )
+    )
+      ctx.addIssue({
+        code: "custom",
+        message: "Coaching details coaching is missing",
+      });
     if (v.settings.length > 1)
       ctx.addIssue({ code: "custom", message: "Duplicate settings" });
     if (
@@ -129,6 +164,8 @@ export type OwnerBackup = z.infer<typeof ownerBackupSchema>;
 
 // Delete order respects the follow-up foreign key. Insert order is the reverse.
 const tables = [
+  ["coaching_details", "coachingDetails", "coaching_id"],
+  ["coaching_preferences", "coachingPreferences", "id"],
   ["coaching_followups", "followups", "id"],
   ["coachings", "coachings", "id"],
   ["private_notes", "privateNotes", "id"],
@@ -142,7 +179,13 @@ export function ownerBackup(db: Db): OwnerBackup {
     Object.fromEntries(
       tables.map(([table, key, order]) => [
         key,
-        db.prepare(`SELECT * FROM ${table} ORDER BY ${order}`).all(),
+        db
+          .prepare(
+            table === "coachings"
+              ? "SELECT id,code,date,type,reasons,evidence,what_happened,what_was_said,next_step,acknowledged,measure,target,created_at FROM coachings ORDER BY id"
+              : `SELECT * FROM ${table} ORDER BY ${order}`,
+          )
+          .all(),
       ]),
     ),
   );

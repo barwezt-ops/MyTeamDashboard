@@ -113,29 +113,6 @@ export function openDb(directory: string): Db {
         db.exec(
           "ALTER TABLE qa_evaluations ADD COLUMN account TEXT NOT NULL DEFAULT ''",
         );
-      for (const [name, definition] of Object.entries({
-        objective: "TEXT",
-        went_well: "TEXT",
-        could_be_better: "TEXT",
-        action_items: "TEXT",
-        support: "TEXT",
-        expectations: "TEXT",
-        topics: "TEXT",
-        source:
-          "TEXT NOT NULL DEFAULT 'app' CHECK(source IN ('app','outside'))",
-        updated_at: "TEXT",
-      })) {
-        if (
-          !db
-            .prepare(
-              "SELECT 1 FROM pragma_table_info('coachings') WHERE name=?",
-            )
-            .get(name)
-        )
-          db.exec(
-            "ALTER TABLE coachings ADD COLUMN " + name + " " + definition,
-          );
-      }
       if (version !== 2) db.pragma("user_version = 2");
     })();
     return db;
