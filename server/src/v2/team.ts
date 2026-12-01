@@ -14,7 +14,15 @@ import { minutes, plural, shortName } from "./templates.js";
 export type Column = {
   key: string;
   label: string;
-  kind: "text" | "number" | "duration" | "percent" | "date" | "time" | "break";
+  kind:
+    | "seconds"
+    | "text"
+    | "number"
+    | "duration"
+    | "percent"
+    | "date"
+    | "time"
+    | "break";
   /** Shown until the owner picks otherwise. */
   shown: boolean;
   /** Which direction of change is an improvement. */
@@ -86,6 +94,10 @@ const base: Column[] = [
   column("deductedDays", "MTD Deducted Days"),
   column("qa", "QA", "percent", { better: "up", ...shown }),
   column("coaching", "Coaching", "text", shown),
+  column("callsPerDay", "Calls/day"),
+  column("callMissRate", "Miss %", "percent"),
+  column("callAht", "AHT", "seconds"),
+  column("callVerdict", "Calls verdict", "text"),
   column("flags", "Open flags", "number", shown),
 ];
 
@@ -187,6 +199,18 @@ export function teamView(data: DashboardData, previous: DashboardData) {
       deductedDays: reported(mtd?.totalDeductedDays),
       qa: agent.qaAverage,
       coaching: `${agent.coachingDone}/${settings.coachingTarget}`,
+      callsPerDay: agent.calls.metrics.callsPerDay,
+      callMissRate:
+        agent.calls.metrics.missRate === null
+          ? null
+          : agent.calls.metrics.missRate * 100,
+      callAht: agent.calls.metrics.aht,
+      callVerdict:
+        ["Needs coaching", "Watch", "On track"].find((v) =>
+          Object.values(agent.calls.verdicts).includes(
+            v as "Needs coaching" | "Watch" | "On track",
+          ),
+        ) ?? null,
       flags: needsAttention(agent),
     };
     for (const [key] of teamViewCounts) values["mtd:" + key] = null;

@@ -1,5 +1,12 @@
 // Composes the V2 read model from synced data and owner records. It covers the
 // owner's team only.
+import { readCallDays } from "./callSource.js";
+import {
+  compareCalls,
+  callPeriodRows,
+  defaultCallSettings,
+} from "./callMetrics.js";
+import { callCandidates } from "./calls.js";
 import type { Db } from "../db/db.js";
 import { mtdForCycle } from "../sync/attendancePaste.js";
 import type { Config } from "../config.js";
@@ -153,11 +160,15 @@ export function dashboardData(
         )
       : [],
   );
+  const callDays = team(readCallDays(db));
+  const callSettings = { ...defaultCallSettings, ...settings };
+  const callRows = callPeriodRows(callDays, "", cycle, today);
   const incidentsFor = groupByCode(readIncidents(db));
   const qaConnected = !!config.sources.qa?.enabled;
 
   const agents = mine.map((agent) => {
     const { code } = agent;
+    const calls = compareCalls(agent, mine, callRows, callSettings);
     const incidents = incidentsFor(code).filter((row) =>
       within(row.date, cycle),
     );
@@ -267,6 +278,7 @@ export function dashboardData(
       (day) => day.correction?.state === "explained",
     );
     const actionable = [
+      ...callCandidates(code, calls, callRows, agent.active),
       ...incidentCandidates(incidents, settings),
       ...candidateFlags({
         ...flagInput,
@@ -342,6 +354,7 @@ export function dashboardData(
         ? (JSON.parse(lines.at(-1)!.template) as string[])
         : null,
       counts,
+      calls,
       incidents,
       calendar,
       next14: datesBetween(today, plusDays(today, 13)).map((date) => ({
@@ -398,6 +411,7 @@ export function dashboardData(
     flags,
     lineHistory: history,
     qaConnected,
+    callDays,
     attendanceThrough:
       attendance.reduce(
         (latest, row) => (row.date > latest ? row.date : latest),

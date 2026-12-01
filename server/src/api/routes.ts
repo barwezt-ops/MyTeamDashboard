@@ -505,6 +505,11 @@ export function createRoutes(db: Db, config: Config, sync: SyncService) {
           .map((agent) => agent.code),
       );
       const result: SyncStatus = {
+        phoneRange: db
+          .prepare(
+            "SELECT MIN(date) AS [from], MAX(date) AS [to] FROM call_days",
+          )
+          .get() as { from: string | null; to: string | null },
         mtdMissing: !!sync.attendancePasteEnabled && !mtdSyncedOn,
         mtdMessage: sync.attendancePasteEnabled
           ? mtdMessageForCycle(db, cycle)

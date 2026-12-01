@@ -1,3 +1,4 @@
+import { phoneRange } from "../../../server/src/v2/calls";
 import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { ExternalLink, RefreshCw } from "lucide-react";
@@ -88,6 +89,9 @@ export function Settings({
       (source) => source.job === "breakViolations" && source.enabled,
     )
       ? (["breakViolations"] as const)
+      : []),
+    ...(data.sources.some((s) => s.job === "callStats" && s.enabled)
+      ? ["callStats" as const]
       : []),
     "all",
   ];
@@ -205,11 +209,13 @@ export function Settings({
                 size={15}
                 className={data.running === job ? "spin" : ""}
               />
-              {job === "qa"
-                ? "QA"
-                : job === "breakViolations"
-                  ? "Breaks & roaming"
-                  : job[0].toUpperCase() + job.slice(1)}
+              {job === "callStats"
+                ? "Phone data"
+                : job === "qa"
+                  ? "QA"
+                  : job === "breakViolations"
+                    ? "Breaks & roaming"
+                    : job[0].toUpperCase() + job.slice(1)}
             </button>
           ))}
         </div>
@@ -243,6 +249,9 @@ export function Settings({
               }
             >
               <div className="panel-body source-details">
+                {source.job === "callStats" && (
+                  <p>{phoneRange(data.phoneRange)}</p>
+                )}
                 {source.url ? (
                   <a href={source.url} target="_blank" rel="noreferrer">
                     Open source sheet <ExternalLink size={13} />

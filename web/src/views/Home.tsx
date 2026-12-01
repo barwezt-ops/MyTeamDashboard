@@ -112,11 +112,13 @@ function FirstRow({ view }: { view: HomeView }) {
 
 /** Where a flag's button leads. */
 const actionPath = (flag: HomeView["needs"][number]) =>
-  flag.action === "Coach"
-    ? `/coaching?view=prep&agent=${encodeURIComponent(flag.code)}`
-    : flag.action === "Review" && flag.kind.includes("followup")
-      ? "/coaching?view=followups"
-      : "";
+  flag.href
+    ? flag.href
+    : flag.action === "Coach"
+      ? `/coaching?view=prep&agent=${encodeURIComponent(flag.code)}`
+      : flag.action === "Review" && flag.kind.includes("followup")
+        ? "/coaching?view=followups"
+        : "";
 
 function NeedsYou({ view }: { view: HomeView }) {
   const { openAgent } = useShared();
@@ -532,6 +534,37 @@ export function Home() {
         }}
       />
       <FirstRow view={view} />
+      {view.calls && (
+        <Section title={"Calls \u00b7 this cycle"}>
+          <div className="panel-body">
+            <dl className="scorecard">
+              <div>
+                <dt>Answered</dt>
+                <dd>{view.calls.answered}</dd>
+              </div>
+              <div>
+                <dt>Miss %</dt>
+                <dd>{view.calls.missRate}</dd>
+              </div>
+              <div>
+                <dt>AHT</dt>
+                <dd>{view.calls.aht}</dd>
+              </div>
+            </dl>
+            <ul className="facts">
+              {view.calls.needs.map((row) => (
+                <li key={row.code + row.metric}>
+                  <Link to={"/agent/" + row.code + "#calls"}>
+                    {row.name}
+                    {" \u00b7 "}
+                    {row.metric}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </Section>
+      )}
       <div className="home-row" ref={needs}>
         <NeedsYou view={view} />
         <Week view={view} />

@@ -1,3 +1,4 @@
+import { Calls } from "../v2/Calls";
 import { MarkCoached, UndoCoaching } from "../v2/coachingOutside";
 import {
   useCallback,
@@ -476,7 +477,13 @@ function Details({ view, drawer }: { view: Profile; drawer: boolean }) {
                   <Severity level={flag.severity} />
                 )}
                 <div>
-                  <strong>{flag.reason}</strong>
+                  <strong>
+                    {flag.href ? (
+                      <Link to={flag.href}>{flag.reason}</Link>
+                    ) : (
+                      flag.reason
+                    )}
+                  </strong>
                   <small>{flag.detail}</small>
                 </div>
                 {flag.state !== "explained" && (
@@ -511,6 +518,7 @@ function Details({ view, drawer }: { view: Profile; drawer: boolean }) {
           ))}
         </dl>
       </Section>
+      <Calls calls={view.calls} />
       <Calendar view={view} />
       <Incidents view={view} />
       <Section title="Last 6 cycles">

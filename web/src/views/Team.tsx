@@ -1,3 +1,4 @@
+import { callClock } from "../../../server/src/v2/callWording";
 import { useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import type { Column, TeamView } from "../../../server/src/v2/team";
@@ -21,6 +22,8 @@ type Saved = V2Settings["views"][number];
 
 const text = (column: Column, value: Row["values"][string] | undefined) => {
   if (value === null || value === undefined) return "—";
+  if (column.kind === "seconds") return callClock(Number(value));
+  if (column.key === "callsPerDay") return Number(value).toFixed(1);
   if (column.kind === "duration") return duration(Number(value));
   if (column.kind === "time") return clockTime(String(value))!;
   if (column.kind === "break") return breakOver(Number(value));
