@@ -1,3 +1,4 @@
+import { seedCalls } from "../../fixtures/calls.js";
 import { seedIncidents } from "../../fixtures/incidents.js";
 import { readFileSync } from "node:fs";
 import { createServer } from "node:http";
@@ -80,6 +81,24 @@ createApp(
   createSync(incidentDb, incidentConfig, "fixture", () => new Date(TEAM_NOW)),
 ).listen(3214, "127.0.0.1");
 
+// Separate phone-data app keeps existing fixtures and screenshot counts stable.
+const callsDb = openDb(":memory:");
+seedTeam(callsDb);
+seedCalls(callsDb);
+const callsConfig = teamConfig();
+callsConfig.sources.callStats = {
+  enabled: true,
+  access: "google",
+  sheetId: "FakeCallsFeed",
+  gid: "999004",
+};
+createApp(
+  readEnv(),
+  callsConfig,
+  callsDb,
+  createSync(callsDb, callsConfig, "fixture", () => new Date(TEAM_NOW)),
+).listen(3215, "127.0.0.1");
+
 // Each V2 screen test starts from the same synthetic data.
 const correctionsDb = openDb(":memory:");
 seedTeam(correctionsDb);
@@ -111,6 +130,10 @@ createServer((request, response) => {
   if (request.method === "POST" && request.url === "/incidents-fixture") {
     resetTeam(incidentDb);
     seedIncidents(incidentDb);
+  }
+  if (request.method === "POST" && request.url?.startsWith("/calls-fixture")) {
+    resetTeam(callsDb);
+    seedCalls(callsDb, !request.url.includes("no-targets"));
   }
   if (request.method === "POST" && request.url === "/reset") resetTeam(teamDb);
   if (request.method === "POST" && request.url === "/corrections-fixture") {

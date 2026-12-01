@@ -41,11 +41,18 @@ export function Calls({ calls }: { calls: ProfileView["calls"] }) {
             <ul className="facts">
               {view.lines.map((line) => (
                 <li key={line.metric}>
-                  <span
-                    className={line.verdict ? tones[line.verdict] : undefined}
-                  >
-                    {line.text}
-                  </span>
+                  {line.verdict ? (
+                    <>
+                      {line.metric}
+                      {" \u00b7 "}
+                      <span className={"call-verdict " + tones[line.verdict]}>
+                        {line.verdict}
+                      </span>
+                      {": " + line.body}
+                    </>
+                  ) : (
+                    line.text
+                  )}
                   {line.note && (
                     <small className="quiet call-note">{line.note}</small>
                   )}

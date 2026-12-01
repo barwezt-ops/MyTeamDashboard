@@ -568,6 +568,126 @@ function CoachingSettings({ settings }: { settings: V2Settings }) {
   );
 }
 
+function CallSettings({ settings }: { settings: V2Settings }) {
+  const [draft, setDraft] = useState({
+    ...settings.callTargets,
+    missGreenMax:
+      settings.callTargets.missGreenMax === null
+        ? null
+        : settings.callTargets.missGreenMax * 100,
+    missRedMin:
+      settings.callTargets.missRedMin === null
+        ? null
+        : settings.callTargets.missRedMin * 100,
+  });
+  const [days, setDays] = useState(settings.callMinDays),
+    [calls, setCalls] = useState(settings.callMinCalls),
+    [allowance, setAllowance] = useState(settings.breakAllowanceMin);
+  const invalid = [
+    [draft.ahtGreenMax, draft.ahtRedMin],
+    [draft.missGreenMax, draft.missRedMin],
+  ].some(
+    ([green, red]) =>
+      (green === null) !== (red === null) ||
+      (green !== null && red !== null && green > red),
+  );
+  return (
+    <SaveForm
+      title="Call targets"
+      id="call-targets"
+      intro="Leave targets empty to keep verdicts off. Missed-call targets use percentages."
+      validation={
+        invalid
+          ? "Set both green and red targets for each metric, with green no higher than red."
+          : undefined
+      }
+      done="Call targets saved."
+      values={() => ({
+        callTargets: {
+          ...draft,
+          missGreenMax:
+            draft.missGreenMax === null ? null : draft.missGreenMax / 100,
+          missRedMin: draft.missRedMin === null ? null : draft.missRedMin / 100,
+        },
+        callMinDays: days,
+        callMinCalls: calls,
+        breakAllowanceMin: allowance,
+      })}
+    >
+      <button
+        type="button"
+        className="secondary small"
+        onClick={() =>
+          setDraft({
+            ahtGreenMax: 250,
+            ahtRedMin: 300,
+            missGreenMax: 3.5,
+            missRedMin: 5,
+          })
+        }
+      >
+        Use the Agent Report's targets
+      </button>
+      <div className="setting-list">
+        {(
+          [
+            ["ahtGreenMax", "AHT on track at or below (sec)"],
+            ["ahtRedMin", "AHT needs coaching at or above (sec)"],
+            ["missGreenMax", "Missed calls on track at or below (%)"],
+            ["missRedMin", "Missed calls need coaching at or above (%)"],
+          ] as const
+        ).map(([key, label]) => (
+          <div className="setting" key={key}>
+            <label htmlFor={"calls-" + key}>{label}</label>
+            <input
+              id={"calls-" + key}
+              type="number"
+              min={0}
+              max={key.startsWith("miss") ? 100 : undefined}
+              step="any"
+              value={show(draft[key])}
+              onChange={(e) =>
+                setDraft({ ...draft, [key]: read(e.target.value) })
+              }
+            />
+            <SetTag set={draft[key] !== null} />
+          </div>
+        ))}
+      </div>
+      <label>
+        Minimum phone days
+        <input
+          type="number"
+          min={1}
+          required
+          value={days}
+          onChange={(e) => setDays(Number(e.target.value))}
+        />
+      </label>
+      <label>
+        Minimum answered calls
+        <input
+          type="number"
+          min={1}
+          required
+          value={calls}
+          onChange={(e) => setCalls(Number(e.target.value))}
+        />
+      </label>
+      <label>
+        Break allowance (min)
+        <input
+          type="number"
+          min={0}
+          step="any"
+          value={show(allowance)}
+          onChange={(e) => setAllowance(read(e.target.value))}
+        />
+      </label>
+    </SaveForm>
+  );
+}
+
 export function OwnerSettings({
   configHours,
 }: {
@@ -598,6 +718,15 @@ export function OwnerSettings({
       <div className="owner-settings">
         <CoachingSettings
           key={key("coachingLists", "followUpDays")}
+          settings={saved}
+        />
+        <CallSettings
+          key={key(
+            "callTargets",
+            "callMinDays",
+            "callMinCalls",
+            "breakAllowanceMin",
+          )}
           settings={saved}
         />
         <Corrections />

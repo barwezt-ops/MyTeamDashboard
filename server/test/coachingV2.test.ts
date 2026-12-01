@@ -243,6 +243,9 @@ it("uses all exact B3 fact formats, zero counts and counted-only incident dates"
   const facts = coachingFacts(data, agent);
   expect(facts).toEqual({
     facts: {
+      "Missed calls": "Missed calls.",
+      "Handle time (AHT)": "Handle time (AHT).",
+      "Call handling": "Call handling.",
       Punctuality:
         "Punctuality. 1 late incident (1:05 total lateness) this cycle.",
       "Missing time": "Missing time. 1:10 total missing this cycle.",
@@ -264,9 +267,14 @@ it("uses all exact B3 fact formats, zero counts and counted-only incident dates"
   agent.incidents = [];
   agent.qaAverage = null;
   const zero = coachingFacts(data, agent);
-  expect(Object.values(zero.facts)).toEqual(
-    coachingLists.couldBeBetter.slice(0, 6).map((t) => t + "."),
-  );
+  expect(zero.facts).toEqual({
+    ...Object.fromEntries(
+      coachingLists.couldBeBetter.slice(0, 6).map((t) => [t, t + "."]),
+    ),
+    "Missed calls": "Missed calls.",
+    "Handle time (AHT)": "Handle time (AHT).",
+    "Call handling": "Call handling.",
+  });
   expect(zero.suggestedTopics).toEqual([]);
   expect(zero.qaFact).toBeNull();
 });
@@ -325,6 +333,8 @@ it("preserves edited facts, sets only known reason/measure defaults and formats 
     "quality",
     "behaviour",
     "behaviour",
+    "quality",
+    "quality",
   ]);
   expect(topicReason("Custom")).toBeNull();
   expect(followUpDate("", 7)).toBe("");

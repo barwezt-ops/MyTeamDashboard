@@ -1,5 +1,6 @@
 // Owner-entered settings and records. Thresholds ship empty except the one the
 // owner has set: three or more lateness incidents in a cycle.
+import { callPreferencesSchema, appendCallChoices } from "./callPreferences.js";
 import { z } from "zod";
 import type { Db } from "../db/db.js";
 import { coachingTypes, followUpStates, measures, reasons } from "./choices.js";
@@ -8,6 +9,7 @@ import { coachingLists } from "./coachingTemplate.js";
 
 const count = z.number().int().positive().nullable().default(null);
 const fields = z.strictObject({
+  ...callPreferencesSchema.shape,
   excludedFinalStatuses: z
     .array(z.string().trim().min(1).max(200))
     .max(100)
@@ -124,14 +126,29 @@ export function readSettings(db: Db, cycleStartDay = 21): V2Settings {
   const preferences = db
     .prepare("SELECT value FROM coaching_preferences WHERE id=1")
     .get() as { value: string } | undefined;
-  return settingsSchema.parse({
+  const calls = db
+    .prepare("SELECT value FROM call_preferences WHERE id=1")
+    .get() as { value: string } | undefined;
+  const result = settingsSchema.parse({
     ...(row ? JSON.parse(row.value) : { cycleStartDay }),
     ...(preferences ? JSON.parse(preferences.value) : {}),
+    ...(calls ? JSON.parse(calls.value) : {}),
   });
+  // A saved call-preferences row marks the one-time list addition. Later owner edits stay intact.
+  if (!calls) result.coachingLists = appendCallChoices(result.coachingLists);
+  return result;
 }
 export function saveSettings(db: Db, settings: V2Settings) {
   const validated = settingsSchema.parse(settings);
-  const { coachingLists, followUpDays, ...legacy } = validated;
+  const {
+    coachingLists,
+    followUpDays,
+    callTargets,
+    callMinDays,
+    callMinCalls,
+    breakAllowanceMin,
+    ...legacy
+  } = validated;
   db.transaction(() => {
     db.prepare(
       "INSERT INTO owner_settings(key,value) VALUES ('v2',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
@@ -139,6 +156,16 @@ export function saveSettings(db: Db, settings: V2Settings) {
     db.prepare(
       "INSERT INTO coaching_preferences(id,value) VALUES (1,?) ON CONFLICT(id) DO UPDATE SET value=excluded.value",
     ).run(JSON.stringify({ coachingLists, followUpDays }));
+    db.prepare(
+      "INSERT INTO call_preferences(id,value) VALUES(1,?) ON CONFLICT(id) DO UPDATE SET value=excluded.value",
+    ).run(
+      JSON.stringify({
+        callTargets,
+        callMinDays,
+        callMinCalls,
+        breakAllowanceMin,
+      }),
+    );
   })();
   return validated;
 }

@@ -1,5 +1,6 @@
 // The Coaching hub: pace, who needs it, prep facts, follow-ups, history and
 // the fairness counts.
+import { callAutoFacts } from "./callWording.js";
 import {
   countedIncident,
   incidentLine,
@@ -452,6 +453,12 @@ export function coachingFacts(data: DashboardData, agent: V2Agent) {
       .join(", ");
   const topics = coachingLists.couldBeBetter;
   const facts: Record<string, string> = {
+    ...callAutoFacts(
+      agent.calls.metrics,
+      agent.calls.queue.aht,
+      agent.calls.peerLabel,
+      agent.calls.enough,
+    ),
     [topics[0]]: late.length
       ? "Punctuality. " +
         say.plural(late.length, "late incident") +
@@ -507,12 +514,20 @@ export function coachingFacts(data: DashboardData, agent: V2Agent) {
     facts,
     qaFact,
     suggestedTopics: [
-      late.length,
-      missing.length,
-      breaks.length,
-      violations.length,
-      roaming.length,
-      absent.length,
-    ].flatMap((n, i) => (n ? [topics[i]] : [])),
+      ...[
+        late.length,
+        missing.length,
+        breaks.length,
+        violations.length,
+        roaming.length,
+        absent.length,
+      ].flatMap((n, i) => (n ? [topics[i]] : [])),
+      ...(agent.calls.verdicts.missed === "Needs coaching"
+        ? ["Missed calls"]
+        : []),
+      ...(agent.calls.verdicts.handle === "Needs coaching"
+        ? ["Handle time (AHT)"]
+        : []),
+    ],
   };
 }

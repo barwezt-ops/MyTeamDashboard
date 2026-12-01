@@ -143,16 +143,14 @@ it("excludes self, uses exact department labels, requires worked data and falls 
     { code: "99004", account2: "PEDS" },
     { code: "99005", account2: "WH / BH" },
   ];
-  const rows = team
-    .slice(0, 4)
-    .map((a, i) =>
-      day({
-        code: a.code,
-        logon_sec: 10,
-        total_calls: [100, 20, 30, 1000][i],
-        handle_sec: [100, 2000, 6000, 999999][i],
-      }),
-    );
+  const rows = team.slice(0, 4).map((a, i) =>
+    day({
+      code: a.code,
+      logon_sec: 10,
+      total_calls: [100, 20, 30, 1000][i],
+      handle_sec: [100, 2000, 6000, 999999][i],
+    }),
+  );
   const comparison = compareCalls(team[0], team, rows);
   expect(comparison.peers.map((p) => p.code)).toEqual(["99002", "99003"]);
   expect(comparison.peerLabel).toBe("WH / BH");

@@ -340,7 +340,23 @@ function Table({ view }: { view: Team }) {
                         }
                         className={column.kind === "text" ? "" : "numeric mono"}
                       >
-                        {text(column, row.values[column.key])}
+                        {column.key === "callVerdict" &&
+                        row.values[column.key] ? (
+                          <span
+                            className={
+                              "call-verdict " +
+                              ({
+                                "Needs coaching": "bad",
+                                Watch: "warn",
+                                "On track": "good",
+                              }[String(row.values[column.key])] ?? "")
+                            }
+                          >
+                            {text(column, row.values[column.key])}
+                          </span>
+                        ) : (
+                          text(column, row.values[column.key])
+                        )}
                         <Delta column={column} value={row.deltas[column.key]} />
                       </td>
                     ),

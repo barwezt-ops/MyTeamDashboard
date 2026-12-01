@@ -1800,3 +1800,13 @@ ol.timeline.panel-body {
 #calls {
   scroll-margin-top: 2rem;
 }
+
+.call-verdict.bad {
+  color: var(--bad);
+}
+.call-verdict.warn {
+  color: var(--warn-text);
+}
+.call-verdict.good {
+  color: var(--good);
+}

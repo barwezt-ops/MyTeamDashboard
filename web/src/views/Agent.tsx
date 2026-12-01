@@ -518,7 +518,7 @@ function Details({ view, drawer }: { view: Profile; drawer: boolean }) {
           ))}
         </dl>
       </Section>
-      <Calls calls={view.calls} />
+      <Calls key={view.agent.code} calls={view.calls} />
       <Calendar view={view} />
       <Incidents view={view} />
       <Section title="Last 6 cycles">

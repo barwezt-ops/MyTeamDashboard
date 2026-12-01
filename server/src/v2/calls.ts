@@ -169,18 +169,19 @@ export function callsHome(data: DashboardData) {
     m = callMetrics(rows);
   const needs = data.agents
     .filter((a) => a.active)
-    .flatMap((a) =>
-      (
+    .flatMap((a) => {
+      const metrics = (
         [
           ["missed", "Missed calls"],
           ["handle", "Handle time"],
         ] as const
       ).flatMap(([key, metric]) =>
-        a.calls.verdicts[key] === "Needs coaching"
-          ? [{ code: a.code, name: a.firstName, metric }]
-          : [],
-      ),
-    );
+        a.calls.verdicts[key] === "Needs coaching" ? [metric] : [],
+      );
+      return metrics.length
+        ? [{ code: a.code, name: a.firstName, metric: metrics.join(" / ") }]
+        : [];
+    });
   return {
     answered: m.answered,
     missRate: callPercent(m.missRate),

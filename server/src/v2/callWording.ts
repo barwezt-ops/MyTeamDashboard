@@ -166,6 +166,7 @@ export function callLines(
     note: string | null = null,
   ) => ({
     metric,
+    body: text,
     verdict,
     text: metric + (verdict ? " \u00b7 " + verdict : "") + ": " + text,
     note: verdict === "Watch" || verdict === "Needs coaching" ? note : null,

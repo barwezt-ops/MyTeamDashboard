@@ -127,6 +127,8 @@ it("composes profile periods, raw numbers and DATAERR log while leaving default 
       aht: "6:40",
     });
     expect(homeView(configured).calls!.needs.length).toBeLessThanOrEqual(3);
+    const people = homeView(configured).calls!.needs;
+    expect(new Set(people.map((p) => p.code)).size).toBe(people.length);
     const view = callsView(configured, configured.agents[0]);
     expect(view.lines[0].verdict).toBe("Needs coaching");
     expect(view.lines[0].note).toContain("Check first:");
