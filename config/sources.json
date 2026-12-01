@@ -106,6 +106,12 @@
       "sheetId": "",
       "breaksGid": "",
       "roamingGid": ""
+    },
+    "callStats": {
+      "enabled": false,
+      "access": "google",
+      "sheetId": "",
+      "gid": ""
     }
   },
   "statusMap": {

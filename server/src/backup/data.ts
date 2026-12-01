@@ -1,4 +1,10 @@
 import {
+  callDaySchema,
+  readCallDays,
+  storeCallDays,
+  type CallDay,
+} from "../v2/callSource.js";
+import {
   incidentBackupSchema,
   incidentBackup,
   restoreIncidents,
@@ -90,6 +96,10 @@ const schema = z.strictObject({
   discrepancies,
   owner: ownerBackupSchema.optional(),
   incidents: incidentBackupSchema.optional(),
+  callDays: unique(
+    callDaySchema,
+    (row) => row.code + "|" + row.date,
+  ).optional(),
 });
 type Backup = z.infer<typeof schema>;
 type Rows = Omit<Backup, "version" | "createdAt">;
@@ -98,6 +108,7 @@ export const maxBackupBytes = 32 * 1024 * 1024;
 function readRows(db: Db): Rows {
   return {
     owner: ownerBackup(db),
+    callDays: readCallDays(db),
     incidents: incidentBackup(db),
     notes: db
       .prepare(
@@ -262,6 +273,7 @@ export function restoreBackup(db: Db, file: Backup, token?: string) {
     );
     if (file.owner) restoreOwner(db, file.owner);
     if (file.incidents) restoreIncidents(db, file.incidents);
+    if (file.callDays) storeCallDays(db, file.callDays as CallDay[]);
     const note = db.prepare(`INSERT INTO notes
       (id, code, date, what_happened, what_was_said, next_step, follow_up_date, done, created_at)
       VALUES (@id, @code, @date, @what_happened, @what_was_said, @next_step, @follow_up_date, @done, @created_at)`);

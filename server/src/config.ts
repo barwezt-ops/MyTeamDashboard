@@ -155,6 +155,21 @@ export const configSchema = z
           "Queue source needs a sheet and tab ID before enabling",
         )
         .optional(),
+      callStats: z
+        .strictObject({
+          enabled: z.boolean().default(false),
+          access: z.literal("google").default("google"),
+          sheetId: z
+            .string()
+            .regex(/^[A-Za-z0-9_-]*$/)
+            .default(""),
+          gid: z.string().regex(/^\d*$/).default(""),
+        })
+        .refine(
+          (s) => !s.enabled || !!(s.sheetId && s.gid),
+          "Call stats need a sheet and tab ID before enabling",
+        )
+        .optional(),
       breakViolations: z
         .strictObject({
           enabled: z.boolean().default(false),

@@ -186,7 +186,8 @@ try {
           job !== "daily" &&
           job !== "all" &&
           job !== "qa" &&
-          job !== "breakViolations"
+          job !== "breakViolations" &&
+          job !== "callStats"
     )
       throw new Error(
         "Pass --job=roster, --job=daily, --job=all, --job=qa, --job=breakViolations, or --job=attendance --dry-run",
@@ -221,7 +222,8 @@ try {
         job === "daily" ||
         job === "all" ||
         job === "qa" ||
-        job === "breakViolations"
+        job === "breakViolations" ||
+        job === "callStats"
       ) {
         if (!(await sync.start(job))) process.exitCode = 1;
       }

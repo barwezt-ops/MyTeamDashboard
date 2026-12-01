@@ -122,3 +122,25 @@ CREATE TABLE IF NOT EXISTS roaming_incidents (
  feedback_text TEXT NOT NULL DEFAULT '', final_status TEXT NOT NULL, synced_at TEXT NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_roaming_cycle ON roaming_incidents(cycle_start,code);
+
+CREATE TABLE IF NOT EXISTS call_days (
+ code TEXT NOT NULL, date TEXT NOT NULL,
+ queue_calls REAL NOT NULL DEFAULT 0,
+ callbacks REAL NOT NULL DEFAULT 0,
+ missed_callbacks REAL NOT NULL DEFAULT 0,
+ outbound REAL NOT NULL DEFAULT 0,
+ total_calls REAL NOT NULL DEFAULT 0,
+ missed_calls REAL NOT NULL DEFAULT 0,
+ ring_offers REAL NOT NULL DEFAULT 0,
+ talk_sec REAL NOT NULL DEFAULT 0,
+ wrap_sec REAL NOT NULL DEFAULT 0,
+ acw_sec REAL NOT NULL DEFAULT 0,
+ handle_sec REAL NOT NULL DEFAULT 0,
+ break_sec REAL NOT NULL DEFAULT 0,
+ other_sec REAL NOT NULL DEFAULT 0,
+ logon_sec REAL NOT NULL DEFAULT 0,
+ available_sec REAL NOT NULL DEFAULT 0,
+ ring_sec REAL NOT NULL DEFAULT 0,
+ chat_sec REAL NOT NULL DEFAULT 0,
+ flag TEXT NOT NULL DEFAULT '', synced_at TEXT NOT NULL, PRIMARY KEY(code,date)
+);
