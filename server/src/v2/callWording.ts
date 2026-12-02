@@ -97,13 +97,15 @@ export function volumeCallLine(
     " of " +
     n +
     " " +
-    label +
-    " agents"
+    (label === "the team" ? "agents on the team" : label + " agents")
   );
 }
 export function breakCallLine(value: number | null, allowance: number | null) {
   if (value === null) return "not enough phone data";
-  const first = "~" + callDuration(value) + " break a day";
+  const first =
+    value < 30
+      ? "under 1 min break a day"
+      : "~" + callDuration(value) + " break a day";
   return (
     first +
     (allowance === null
@@ -217,15 +219,17 @@ export function callAutoFacts(
 ) {
   return {
     "Missed calls":
-      enough && m.missRate !== null && m.oneIn !== null
-        ? "Missed calls. " +
-          m.missed +
-          " missed this cycle (" +
-          callPercent(m.missRate) +
-          "), about 1 in " +
-          m.oneIn +
-          "."
-        : "Missed calls.",
+      enough && m.missed === 0
+        ? "Missed calls. No missed calls this cycle."
+        : enough && m.missRate !== null && m.oneIn !== null
+          ? "Missed calls. " +
+            m.missed +
+            " missed this cycle (" +
+            callPercent(m.missRate) +
+            "), about 1 in " +
+            m.oneIn +
+            "."
+          : "Missed calls.",
     "Handle time (AHT)":
       enough && m.aht !== null && queue !== null
         ? "Handle time. " +

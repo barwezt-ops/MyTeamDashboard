@@ -89,6 +89,48 @@ it("formats duration, near/small/large gap, volume ties/ends and allowance/shift
   expect(missedCallLine(0, 10, 2)).toBe("no missed calls");
   expect(handleCallLine(null, null, null, "WH")).toBe("not enough phone data");
 });
+it.each<[number, number[], string]>([
+  [
+    25.5,
+    [8.4, 35.2, 26.2, 22.3],
+    "25.5 calls a day, behind 2 of 4 agents on the team",
+  ],
+  [
+    30,
+    [8.4, 35.2, 26.2, 22.3],
+    "30.0 calls a day, ahead of 3 of 4 agents on the team",
+  ],
+])(
+  "uses natural team wording for middle volume rank %s",
+  (value, peers, expected) => {
+    expect(volumeCallLine(value, peers, "the team")).toBe(expected);
+  },
+);
+it("describes sub-30-second breaks without rounding to zero and retains allowance suffixes", () => {
+  for (const seconds of [0, 0.1, 29.99])
+    expect(breakCallLine(seconds, null)).toBe("under 1 min break a day");
+  expect(breakCallLine(29, 60)).toBe(
+    "under 1 min break a day, within the 1h allowance",
+  );
+  expect(breakCallLine(29, 0)).toBe(
+    "under 1 min break a day, 0 min over the 0 min allowance",
+  );
+  expect(breakCallLine(30, null)).toBe("~1 min break a day");
+  expect(breakCallLine(null, 60)).toBe("not enough phone data");
+});
+it("states no missed calls when enough data exists, retaining the early-data topic-only fact", () => {
+  const metrics = compareCalls(
+    { code: "99001", account2: "WH" },
+    [],
+    [],
+  ).metrics;
+  expect(callAutoFacts(metrics, null, "the team", true)["Missed calls"]).toBe(
+    "Missed calls. No missed calls this cycle.",
+  );
+  expect(callAutoFacts(metrics, null, "the team", false)["Missed calls"]).toBe(
+    "Missed calls.",
+  );
+});
 it("keeps one line per metric and no verdict when early; scans every template for banned whole words", () => {
   const c = compareCalls({ code: "99001", account2: "WH" }, [], []);
   expect(callLines(c).map((r) => r.metric)).toEqual([
