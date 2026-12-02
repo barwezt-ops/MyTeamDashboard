@@ -20,6 +20,7 @@ export type Flag = {
   id: string;
   code: string;
   kind: string;
+  href?: string;
   severity: Severity;
   reason: string;
   detail: string;

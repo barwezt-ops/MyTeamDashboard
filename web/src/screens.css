@@ -1788,3 +1788,25 @@ ol.timeline.panel-body {
   list-style: decimal;
   padding-left: 24px;
 }
+
+.call-insights details {
+  margin-top: 1rem;
+}
+.call-note {
+  display: block;
+  font-size: 0.8rem;
+  margin-top: 0.3rem;
+}
+#calls {
+  scroll-margin-top: 2rem;
+}
+
+.call-verdict.bad {
+  color: var(--bad);
+}
+.call-verdict.warn {
+  color: var(--warn-text);
+}
+.call-verdict.good {
+  color: var(--good);
+}

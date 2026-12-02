@@ -1,3 +1,10 @@
+export const callTopics = ["Missed calls", "Handle time (AHT)"];
+export const callActions = [
+  "Only go Available when ready for the next call",
+  "Report headset or phone issues right away",
+  "Write notes during the call, not after it",
+  "Use the SOP quick guides instead of searching mid-call",
+];
 import { plusDays } from "../parse/normalize.js";
 
 export const coachingLists = {
@@ -14,6 +21,7 @@ export const coachingLists = {
     "Call handling",
     "Ownership",
     "Applying past coaching",
+    ...callTopics,
   ],
   wentWell: [
     "Acknowledgement and ownership",
@@ -29,6 +37,7 @@ export const coachingLists = {
     "Zero lateness or missing incidents until the follow-up date",
     "Stay within the allowed lateness grace incidents for the full cycle",
     "Take a break only at the scheduled time",
+    ...callActions,
   ],
   support: [
     "None at this time. Will reach out to me if anything comes up.",
@@ -44,6 +53,7 @@ export const coachingLists = {
   ],
 };
 export const topicReason = (topic: string) => {
+  if (callTopics.includes(topic)) return "quality";
   const i = coachingLists.couldBeBetter.indexOf(topic);
   return i < 0 ? null : i < 6 ? "attendance" : i < 9 ? "quality" : "behaviour";
 };

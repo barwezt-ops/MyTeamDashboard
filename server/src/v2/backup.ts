@@ -1,4 +1,5 @@
 // Owner-entered records, plus the line history that cannot be fetched again.
+import { callPreferencesSchema } from "./callPreferences.js";
 import { z } from "zod";
 import type { Db } from "../db/db.js";
 import {
@@ -60,6 +61,18 @@ export const ownerBackupSchema = z
           updated_at: stamp.nullable().default(null),
         }),
       )
+      .default([]),
+    callPreferences: z
+      .array(
+        z.strictObject({
+          id: z.literal(1),
+          value: json(
+            (value) => callPreferencesSchema.safeParse(value).success,
+            "Invalid call preferences",
+          ),
+        }),
+      )
+      .max(1)
       .default([]),
     coachingPreferences: z
       .array(
@@ -165,6 +178,7 @@ export type OwnerBackup = z.infer<typeof ownerBackupSchema>;
 // Delete order respects the follow-up foreign key. Insert order is the reverse.
 const tables = [
   ["coaching_details", "coachingDetails", "coaching_id"],
+  ["call_preferences", "callPreferences", "id"],
   ["coaching_preferences", "coachingPreferences", "id"],
   ["coaching_followups", "followups", "id"],
   ["coachings", "coachings", "id"],

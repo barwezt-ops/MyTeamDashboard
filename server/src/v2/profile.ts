@@ -1,5 +1,6 @@
 // One agent's record: this cycle against the team, six cycles of history,
 // recorded patterns, coaching, notes and discrepancies.
+import { callsView } from "./calls.js";
 import type { DiscrepancyRow } from "../api/dto.js";
 import { weekday, weekdays } from "../parse/normalize.js";
 import { absenceCounts, absenceTypes } from "./absences.js";
@@ -248,6 +249,11 @@ export function profileView(
           : null,
       counted: countedIncident(row, data.settings),
     })),
+    calls: {
+      this: callsView(data, agent),
+      last: callsView(data, agent, "last"),
+      seven: callsView(data, agent, "seven"),
+    },
     scorecard,
     calendar: gridCells(agent, today, data.settings.excludedFinalStatuses),
     next7: agent.next14.slice(0, 7).map((day) => ({

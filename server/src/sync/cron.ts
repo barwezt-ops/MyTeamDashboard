@@ -89,6 +89,7 @@ export function startLiveJobs(
       ? config.sources.attendance.paste
       : undefined;
   const qaEnabled = !!config.sources.qa?.enabled;
+  const callsEnabled = !!config.sources.callStats?.enabled;
   const incidentsEnabled = !!config.sources.breakViolations?.enabled;
   let bootstrapAttempted = false;
 
@@ -133,7 +134,7 @@ export function startLiveJobs(
           undefined)
     )
       return sync.start("daily");
-    if (paste || qaEnabled || incidentsEnabled) {
+    if (paste || qaEnabled || incidentsEnabled || callsEnabled) {
       const slot = Math.floor(timestamp / hour) * hour;
       const hourInCairo = Number(
         new Intl.DateTimeFormat("en-GB", {
@@ -161,6 +162,11 @@ export function startLiveJobs(
           if (!last || Date.parse(last.startedAt) < slot)
             return sync.start("qa");
         }
+        if (callsEnabled) {
+          const last = lastRun(db, "callStats");
+          if (!last || Date.parse(last.startedAt) < slot)
+            return sync.start("callStats");
+        }
         if (incidentsEnabled) {
           const last = lastRun(db, "breakViolations");
           if (!last || Date.parse(last.startedAt) < slot)
@@ -173,7 +179,7 @@ export function startLiveJobs(
   const backupOffsets = cronOffsets(backupPattern);
   const daily = cron.schedule(config.jobs.daily, () => void check(), options);
   const hourly =
-    paste || qaEnabled || incidentsEnabled
+    paste || qaEnabled || incidentsEnabled || callsEnabled
       ? cron.schedule("0 * * * *", () => void check(), options)
       : undefined;
   const backup = cron.schedule(backupPattern, () => void check(), options);

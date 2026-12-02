@@ -1,3 +1,4 @@
+import { syncCallStats } from "../v2/callSource.js";
 import { syncIncidents } from "../v2/incidents.js";
 import { readSettings } from "../v2/settings.js";
 import { syncQueues, syncQa } from "../v2/sources.js";
@@ -258,6 +259,13 @@ export function createSync(
             syncIncidents(db, config, dataDir, now()),
           ))
         );
+      if (job === "callStats")
+        return (
+          !!config.sources.callStats?.enabled &&
+          (await runner.runStep("callStats", () =>
+            syncCallStats(db, config, dataDir, now()),
+          ))
+        );
       if (job === "qa")
         return (
           !!config.sources.qa?.enabled &&
@@ -302,6 +310,11 @@ export function createSync(
       ok =
         (await runner.runStep("breakViolations", () =>
           syncIncidents(db, config, dataDir, now()),
+        )) && ok;
+    if (config.sources.callStats?.enabled)
+      ok =
+        (await runner.runStep("callStats", () =>
+          syncCallStats(db, config, dataDir, now()),
         )) && ok;
     return ok;
   }

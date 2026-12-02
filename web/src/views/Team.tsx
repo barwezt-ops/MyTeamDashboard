@@ -1,3 +1,4 @@
+import { callClock } from "../../../server/src/v2/callWording";
 import { useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import type { Column, TeamView } from "../../../server/src/v2/team";
@@ -21,6 +22,8 @@ type Saved = V2Settings["views"][number];
 
 const text = (column: Column, value: Row["values"][string] | undefined) => {
   if (value === null || value === undefined) return "—";
+  if (column.kind === "seconds") return callClock(Number(value));
+  if (column.key === "callsPerDay") return Number(value).toFixed(1);
   if (column.kind === "duration") return duration(Number(value));
   if (column.kind === "time") return clockTime(String(value))!;
   if (column.kind === "break") return breakOver(Number(value));
@@ -337,7 +340,23 @@ function Table({ view }: { view: Team }) {
                         }
                         className={column.kind === "text" ? "" : "numeric mono"}
                       >
-                        {text(column, row.values[column.key])}
+                        {column.key === "callVerdict" &&
+                        row.values[column.key] ? (
+                          <span
+                            className={
+                              "call-verdict " +
+                              ({
+                                "Needs coaching": "bad",
+                                Watch: "warn",
+                                "On track": "good",
+                              }[String(row.values[column.key])] ?? "")
+                            }
+                          >
+                            {text(column, row.values[column.key])}
+                          </span>
+                        ) : (
+                          text(column, row.values[column.key])
+                        )}
                         <Delta column={column} value={row.deltas[column.key]} />
                       </td>
                     ),

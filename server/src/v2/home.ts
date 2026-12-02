@@ -1,4 +1,5 @@
 // The Home screen: yesterday's results next to today's plan.
+import { callsHome } from "./calls.js";
 import { plusDays } from "../parse/normalize.js";
 import { datesBetween, firstCoachingDue } from "./cycle.js";
 import type { DashboardData, V2Agent } from "./data.js";
@@ -390,6 +391,7 @@ export function homeView(data: DashboardData) {
   return {
     today,
     reportDay: day,
+    calls: callsHome(data),
     reportLabel,
     summary: say.homeSummary({
       urgentPeople: urgentCodes.length,

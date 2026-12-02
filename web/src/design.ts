@@ -1,3 +1,4 @@
+import { phoneRange } from "../../server/src/v2/calls";
 import { coachingCycle, localDate } from "../../server/src/parse/normalize";
 import { mtdMismatch, shortDate } from "../../server/src/v2/templates";
 import type { SyncStatus } from "../../server/src/api/dto";
@@ -90,6 +91,25 @@ export function freshness(status: SyncStatus, now = Date.now()) {
       );
       stale = true;
     }
+  }
+  if (
+    status.sources.some(
+      (source) => source.job === "callStats" && source.enabled,
+    )
+  ) {
+    const last = status.jobs.callStats?.lastSuccessAt;
+    parts.push(phoneRange(status.phoneRange));
+    parts.push(
+      last
+        ? "Phone data synced " + age(last, now)
+        : "Phone data not synced yet",
+    );
+    const warnings = status.jobs.callStats?.lastRun?.warnings ?? [];
+    if (warnings.length)
+      parts.push(
+        "Phone data: " + warnings.length + " source warnings (see Settings)",
+      );
+    if (!last || warnings.length) stale = true;
   }
   const roster = status.jobs.roster?.lastSuccessAt;
   if (!roster) {

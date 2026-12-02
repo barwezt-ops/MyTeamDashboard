@@ -314,6 +314,7 @@ export async function fetchGoogleMappedTabRows(
   dataDir: string,
   request = fetch,
   incidentKind?: keyof typeof incidentColumns,
+  calls = false,
 ): Promise<(string | number | boolean)[][]> {
   const { accessToken, refreshToken } = await googleAccessToken(
     dataDir,
@@ -357,6 +358,11 @@ export async function fetchGoogleMappedTabRows(
         ? "Break source tab not found"
         : "Could not find tab gid " + gid + ".",
     );
+  if (
+    calls &&
+    (tab !== "Calls_raw" || headerRows !== 1 || expectedHeaders.length !== 20)
+  )
+    throw new SourceAccessError("CALL_SOURCE_TAB_MISMATCH");
   const qualified = (range: string) =>
     "'" + tab.replaceAll("'", "''") + "'!" + range;
 
@@ -364,7 +370,9 @@ export async function fetchGoogleMappedTabRows(
     "https://sheets.googleapis.com/v4/spreadsheets/" +
       sheetId +
       "/values/" +
-      encodeURIComponent(qualified(headerRows + ":" + headerRows)),
+      encodeURIComponent(
+        qualified(calls ? "A1:T1" : headerRows + ":" + headerRows),
+      ),
   );
   headerUrl.searchParams.set("valueRenderOption", "FORMATTED_VALUE");
   const headerRes = await googleRequest(
@@ -393,6 +401,13 @@ export async function fetchGoogleMappedTabRows(
   const headerRow = (headerBody?.values?.[0] ?? []).map((cell) =>
     cell === null || cell === undefined ? "" : String(cell),
   );
+  if (calls)
+    expectedHeaders.forEach((name, i) => {
+      if ((headerRow[i] ?? "").trim().toLowerCase() !== name.toLowerCase())
+        throw new SourceAccessError(
+          "CALL_SOURCE_HEADER_MISMATCH:" + columnAt(i),
+        );
+    });
   if (headerRow.some(patientOrCallerHeader))
     throw new SourceAccessError(
       "Possible patient or caller data in QA headers. Stop and review the source.",

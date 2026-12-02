@@ -28,7 +28,13 @@ export type Code = string;
 export type Scope = "mine" | "covered" | "all";
 export type RuleId = "D1" | "D2" | "D3" | "D4" | "D5" | "D6" | "D7";
 export type Job =
-  "roster" | "daily" | "all" | "attendance" | "qa" | "breakViolations";
+  | "roster"
+  | "daily"
+  | "all"
+  | "attendance"
+  | "qa"
+  | "breakViolations"
+  | "callStats";
 export interface Agent {
   code: Code;
   firstName: string;
@@ -152,6 +158,7 @@ export const mtdMismatchWarning = "MTD_DAILY_MISMATCH:";
 export const mtdNotPasted = "MTD for this cycle not pasted yet";
 export const mtdDifferentCycle = "MTD tab looks like a different cycle";
 export interface SyncStatus {
+  phoneRange?: { from: string | null; to: string | null };
   mtdMissing?: boolean;
   mtdMessage?: string;
   pasteWarnings?: AttendanceCellWarning[];

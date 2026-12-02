@@ -480,6 +480,7 @@ export function createRoutes(db: Db, config: Config, sync: SyncService) {
         "lineQueue",
         "qa",
         "breakViolations",
+        "callStats",
       ];
       const keys = ["master", "schedule", "attendance"] as SourceKey[];
       const date = sync.today();
@@ -504,6 +505,11 @@ export function createRoutes(db: Db, config: Config, sync: SyncService) {
           .map((agent) => agent.code),
       );
       const result: SyncStatus = {
+        phoneRange: db
+          .prepare(
+            "SELECT MIN(date) AS [from], MAX(date) AS [to] FROM call_days",
+          )
+          .get() as { from: string | null; to: string | null },
         mtdMissing: !!sync.attendancePasteEnabled && !mtdSyncedOn,
         mtdMessage: sync.attendancePasteEnabled
           ? mtdMessageForCycle(db, cycle)
@@ -536,6 +542,16 @@ export function createRoutes(db: Db, config: Config, sync: SyncService) {
           ]),
         ),
         sources: [
+          ...(config.sources.callStats
+            ? [
+                {
+                  job: "callStats",
+                  label: "Phone data",
+                  url: null,
+                  enabled: config.sources.callStats.enabled,
+                },
+              ]
+            : []),
           ...(config.sources.breakViolations
             ? [
                 {
@@ -638,6 +654,7 @@ export function createRoutes(db: Db, config: Config, sync: SyncService) {
             "attendance",
             "qa",
             "breakViolations",
+            "callStats",
           ]),
         }),
       },
@@ -653,6 +670,10 @@ export function createRoutes(db: Db, config: Config, sync: SyncService) {
           res
             .status(400)
             .json({ error: "Breaks & roaming source is disabled" });
+          return;
+        }
+        if (job === "callStats" && !config.sources.callStats?.enabled) {
+          res.status(409).json({ error: "Call stats source is disabled" });
           return;
         }
         if (job === "qa" && !sync.qaEnabled) {
