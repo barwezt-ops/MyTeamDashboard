@@ -150,6 +150,14 @@ A failure in either source is reported as a failed sync, after attendance and th
 
 When running from the installed checkout, use `npm run build:smoke` to check a build. `server/dist` there points into the installed release, so `npm run build` would overwrite the running app.
 
+## People: leavers, pauses and joiners
+
+- **Mark as left** (profile, or the ⋯ menu): choose the type and last working day. From the next day the agent stops appearing in flags, coaching targets and queues. History stays, they move to the **Left** tab on Team, and **Bring back** undoes it. It is only a record in this app.
+- When WFM shows Terminated, Dropped or Resigned, the app asks once and raises no flags from that date until you answer.
+- The leaver checklist is editable in Settings. **Copy leaver email** copies a table; nothing is sent.
+- **Pause** an agent (long sick, maternity, on hold, on loan) or **Excuse from coaching** for one cycle.
+- **Add agent** on Team adds someone before the TEAM tab lists them. The tab's details win once it does.
+
 ## Free VM deploy (optional, needs a card)
 
 ### 1. Create the project and budget
