@@ -1,3 +1,4 @@
+import { Why } from "../v2/Why";
 import {
   lazy,
   Suspense,
@@ -475,6 +476,7 @@ export function Attendance() {
             {day.cell.status ?? "No record"}
           </p>
           <Details cell={day.cell} />
+          <Why code={day.row.code} dates={[day.cell.date]} />
           {day.cell.recorded && (
             <CorrectStatus
               code={day.row.code}

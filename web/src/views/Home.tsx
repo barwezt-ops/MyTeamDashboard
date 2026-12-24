@@ -1,3 +1,4 @@
+import { Why } from "../v2/Why";
 import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Star } from "lucide-react";
@@ -32,7 +33,14 @@ function Urgent({ view, open }: { view: HomeView; open: () => void }) {
   const { codes, sentences } = view.urgent;
   return (
     <UrgentStrip count={codes.length}>
-      <span>{sentences.join(" · ")}</span>
+      <span>
+        {sentences.join(" · ")}
+        {view.needs
+          .filter((flag) => flag.severity === "URGENT")
+          .map((flag) => (
+            <Why key={flag.id} code={flag.code} dates={flag.dates ?? []} />
+          ))}
+      </span>
       <button
         type="button"
         className="urgent-action"
@@ -159,6 +167,7 @@ function NeedsYou({ view }: { view: HomeView }) {
         </div>
         <div>{flag.reason}</div>
         <small>{flag.detail}</small>
+        <Why code={flag.code} dates={flag.dates ?? []} />
       </div>
       <button
         type="button"
@@ -368,6 +377,7 @@ function Exceptions({ view }: { view: HomeView }) {
                   >
                     {row.status}
                   </span>
+                  <Why code={row.code} dates={[view.reportDay]} />
                   {row.waivers.map((label) => (
                     <small className="correction-note" key={label}>
                       {label}

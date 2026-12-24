@@ -1810,3 +1810,18 @@ ol.timeline.panel-body {
 .call-verdict.good {
   color: var(--good);
 }
+
+.urgent-strip .why > summary,
+.urgent-strip .why > summary::before {
+  color: inherit;
+}
+.why > .day-details {
+  background: var(--surface);
+  color: var(--ink);
+  padding: 12px;
+  border-radius: 8px;
+}
+.why dd {
+  overflow-wrap: anywhere;
+  min-width: 0;
+}

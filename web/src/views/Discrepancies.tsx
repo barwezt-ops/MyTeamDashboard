@@ -1,8 +1,11 @@
+import { MissingAgentActions, ScheduleMembers } from "../v2/AttendanceReview";
+import { Why } from "../v2/Why";
 import { useState } from "react";
 import { Check, Copy } from "lucide-react";
 import type { DiscrepancyRow, Scope } from "../../../server/src/api/dto";
 import { fullDate } from "../../../server/src/v2/templates";
-import { api, message, query, useApi } from "../api";
+import { useView } from "../v2/context";
+import { api, message, query } from "../api";
 import {
   CardCell,
   DataTable,
@@ -33,7 +36,7 @@ export function Discrepancies({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const filters = { scope, from, to, rule, state, q };
-  const result = useApi<DiscrepancyRow[]>("/discrepancies" + query(filters));
+  const result = useView<DiscrepancyRow[]>("/discrepancies" + query(filters));
   const visible = result.data ?? [];
   const checked = visible
     .filter((row) => selected.has(row.id))
@@ -285,6 +288,12 @@ export function Discrepancies({
                   </CardCell>
                   <CardCell label="Missing">
                     <span className="rule-tag">{row.ruleId}</span> {row.missing}
+                    <Why code={row.code} dates={[row.date]} />
+                    {row.ruleId === "D1" &&
+                      row.missing.startsWith("Not in your paste since") && (
+                        <MissingAgentActions code={row.code} />
+                      )}
+                    {row.members && <ScheduleMembers members={row.members} />}
                     {row.attendanceLabel && (
                       <small className="correction-note">
                         {row.attendanceLabel}
