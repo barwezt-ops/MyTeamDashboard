@@ -10,6 +10,7 @@ import { d6 } from "./d6.js";
 import { d7 } from "./d7.js";
 import { pasteDiagnostics } from "../sync/attendancePaste.js";
 import { agentsOf, attendanceOf, scheduleOf } from "../db/repo.js";
+import { offDays } from "../db/people.js";
 
 export function attendanceFindings(ctx: RuleContext) {
   return [d1, d2, d3, d4].flatMap((rule) => rule(ctx));
@@ -39,12 +40,13 @@ export function runRules(
     latestPasteCodes: diagnostics?.latestCodes,
     latestPasteDate: diagnostics?.latestDate,
   };
+  const off = offDays(db);
   const findings = [
     ...(ctx.attendanceEnabled ? attendanceFindings(context) : []),
     ...(preserveRoster ? [d6, d7] : [d5, d6, d7]).flatMap((rule) =>
       rule(context),
     ),
-  ];
+  ].filter((row) => !off(row.code, row.date));
   for (const row of findings.filter(
     (row) =>
       row.ruleId === "D1" && row.missing.startsWith("Not in your paste since"),
@@ -95,7 +97,8 @@ export function runRules(
       )
         continue;
     }
-    if (row.date > ctx.today && row.ruleId !== "D6") continue;
+    if (row.date > ctx.today && row.ruleId !== "D6" && !off(row.code, row.date))
+      continue;
     clear.run(now, row.id);
   }
   return findings.length;

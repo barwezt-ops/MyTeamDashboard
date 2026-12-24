@@ -21,7 +21,9 @@ export type Tone = "good" | "warn" | "bad" | "accent";
 
 /** Coaching progress this cycle across active agents. */
 export function coachingTotals(data: DashboardData) {
-  const active = data.agents.filter((agent) => agent.active);
+  const team = data.agents.filter((agent) => agent.active);
+  // Paused and excused agents have no target this cycle.
+  const active = team.filter((agent) => !agent.exempt);
   const target = data.settings.coachingTarget;
   // Extra coachings for one agent do not cover another agent's.
   const done = active.reduce(
@@ -40,6 +42,7 @@ export function coachingTotals(data: DashboardData) {
     ).length,
     atZero: active.filter((agent) => !agent.coachingDone).length,
     daysLeft: data.cycle.daysLeft,
+    excused: team.length - active.length,
   };
 }
 

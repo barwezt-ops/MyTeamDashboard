@@ -68,6 +68,12 @@ function Overview({ view, go }: { view: CoachingView; go: Go }) {
             <dt>Behind pace</dt>
             <dd>{totals.behind}</dd>
           </div>
+          {!!totals.excused && (
+            <div>
+              <dt>No target this cycle</dt>
+              <dd>{totals.excused} excused</dd>
+            </div>
+          )}
         </dl>
         <p className="summary">{view.pace}</p>
       </section>
@@ -98,18 +104,22 @@ function Overview({ view, go }: { view: CoachingView; go: Go }) {
                 </div>
                 <span
                   className={
-                    agent.done >= totals.target
+                    !agent.exempt && agent.done >= totals.target
                       ? "tag good"
                       : agent.behind
                         ? "tag warn"
                         : "tag"
                   }
                 >
-                  {agent.done >= totals.target
-                    ? "Coached"
-                    : agent.behind
-                      ? "Due"
-                      : "On track"}
+                  {agent.exempt === "paused"
+                    ? "Paused"
+                    : agent.exempt === "excused"
+                      ? "Excused"
+                      : agent.done >= totals.target
+                        ? "Coached"
+                        : agent.behind
+                          ? "Due"
+                          : "On track"}
                 </span>
                 <div
                   role="group"

@@ -102,6 +102,7 @@ function followUps(data: DashboardData) {
   const when = (date: string) =>
     date < today ? "overdue" : date === today ? "today" : "upcoming";
   const rows = data.agents.flatMap((agent) => {
+    if (agent.left) return [];
     const name = say.shortName(agent);
     return [
       ...agent.followUps.map((row) => {
@@ -166,7 +167,9 @@ export function coachingView(data: DashboardData) {
       done: agent.coachingDone,
       suggestedTopics: coachingFacts(data, agent).suggestedTopics,
       flags: needsAttention(agent),
+      exempt: agent.exempt,
       behind:
+        !agent.exempt &&
         agent.coachingDone < target &&
         agent.coachingDone < agent.coachingExpected,
       last: agent.coaching[0]?.date ?? null,
@@ -216,7 +219,7 @@ export function coachingView(data: DashboardData) {
     totals,
     daysToFinish,
     pace: say.coachingPace(totals.done, totals.total, daysToFinish),
-    summary: `${totals.done} of ${totals.total} done this cycle. ${say.coachingStanding(totals)}`,
+    summary: `${totals.done} of ${totals.total} done this cycle. ${say.coachingStanding(totals)}${totals.excused ? ` ${totals.excused} excused.` : ""}`,
     agents,
     followUps: followUps(data),
     history: rows,

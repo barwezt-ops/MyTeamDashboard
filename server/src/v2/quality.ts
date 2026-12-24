@@ -20,7 +20,7 @@ const mean = (values: number[]) =>
 export function qualityView(data: DashboardData) {
   const { today, settings } = data;
   const rows = data.agents
-    .filter((agent) => agent.active)
+    .filter((agent) => agent.active && !agent.pause)
     .map((agent) => {
       const latest = agent.qa.at(-1) ?? null;
       const daysSince = latest ? daysApart(latest.date, today) : null;

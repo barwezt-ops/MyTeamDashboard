@@ -11,6 +11,12 @@ const keys = {
   attendance_exclusions: ["code"],
   schedule_review_dismissals: ["id"],
   status_label_mappings: ["label"],
+  departure_details: ["code"],
+  departure_checks: ["code", "item"],
+  agent_pauses: ["code", "from_date"],
+  coaching_excused: ["code", "cycle_from"],
+  owner_agents: ["code"],
+  agents: ["code"],
 } as const;
 export type JournalTable = keyof typeof keys;
 type Row = Record<string, string | number | null>;

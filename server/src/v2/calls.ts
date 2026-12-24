@@ -168,7 +168,7 @@ export function callsHome(data: DashboardData) {
   const rows = callPeriodRows(data.callDays, "", data.cycle, data.today),
     m = callMetrics(rows);
   const needs = data.agents
-    .filter((a) => a.active)
+    .filter((a) => a.active && !a.pause)
     .flatMap((a) => {
       const metrics = (
         [

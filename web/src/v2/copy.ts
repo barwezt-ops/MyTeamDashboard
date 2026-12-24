@@ -15,14 +15,15 @@ export function tableText({ headers, rows }: Table) {
   return [headers, ...rows].map((row) => row.map(flat).join("\t")).join("\n");
 }
 
+/** Inline styles plus bgcolor on headers, because Gmail strips classes. */
 export function tableHtml({ headers, rows }: Table) {
   const style =
-    "border:1px solid #000;padding:4px 7px;font-family:Arial,sans-serif;font-size:11pt;";
-  const cells = (row: string[], tag: "th" | "td", extra = "") =>
+    "border:1px solid #c9c9c9;padding:4px 7px;text-align:center;font-family:Arial,sans-serif;font-size:11pt;";
+  const cells = (row: string[], tag: "th" | "td", extra = "", attrs = "") =>
     row
       .map(
         (value) =>
-          `<${tag} style="${style}${extra}">${escape(value).replace(/\r?\n/g, "<br>")}</${tag}>`,
+          `<${tag}${attrs} style="${style}${extra}">${escape(value).replace(/\r?\n/g, "<br>")}</${tag}>`,
       )
       .join("");
   return (
@@ -30,7 +31,8 @@ export function tableHtml({ headers, rows }: Table) {
     cells(
       headers,
       "th",
-      "background-color:#16365c;color:#fff;font-weight:bold;",
+      "background-color:#0b5394;color:#ffffff;font-weight:bold;",
+      ' bgcolor="#0b5394"',
     ) +
     "</tr></thead><tbody>" +
     rows.map((row) => `<tr>${cells(row, "td")}</tr>`).join("") +

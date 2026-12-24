@@ -1,4 +1,5 @@
 import { Why } from "../v2/Why";
+import { LeaverAnswer } from "../v2/People";
 import { ActionMenu, flagTarget } from "../v2/ActionMenu";
 import { BulkActions } from "../v2/Review";
 import { useRef, useState } from "react";
@@ -115,6 +116,7 @@ function FirstRow({ view }: { view: HomeView }) {
             className={coaching.behind ? "tone-warn semantic" : undefined}
           >
             {coaching.behind} behind pace
+            {coaching.excused ? ` · ${coaching.excused} excused` : ""}
           </strong>{" "}
           · {coaching.atZero} {coaching.atZero === 1 ? "agent" : "agents"} at 0
         </p>
@@ -193,20 +195,28 @@ function NeedsYou({ view }: { view: HomeView }) {
         <small>{flag.detail}</small>
         <Why code={flag.code} dates={flag.dates ?? []} />
       </div>
-      <button
-        type="button"
-        className={
-          flag.severity === "URGENT" ? "danger small" : "secondary small"
-        }
-        aria-label={`${flag.action} ${flag.name}: ${flag.reason}`}
-        onClick={() => {
-          const path = actionPath(flag);
-          if (path) navigate(path);
-          else openAgent(flag.code);
-        }}
-      >
-        {flag.action}
-      </button>
+      {flag.kind === "leaver" ? (
+        <LeaverAnswer
+          code={flag.code}
+          name={flag.name}
+          since={flag.dates![0]}
+        />
+      ) : (
+        <button
+          type="button"
+          className={
+            flag.severity === "URGENT" ? "danger small" : "secondary small"
+          }
+          aria-label={`${flag.action} ${flag.name}: ${flag.reason}`}
+          onClick={() => {
+            const path = actionPath(flag);
+            if (path) navigate(path);
+            else openAgent(flag.code);
+          }}
+        >
+          {flag.action}
+        </button>
+      )}
       <ActionMenu target={flagTarget(flag, flag.name)} today={view.today} />
     </li>
   );

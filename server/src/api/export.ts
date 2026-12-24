@@ -27,13 +27,13 @@ export function exportDiscrepancies(rows: DiscrepancyRow[]) {
     row.tlComment,
   ]);
   const style =
-    "border:1px solid #000;padding:4px 7px;font-family:Arial,sans-serif;font-size:11pt;";
+    "border:1px solid #c9c9c9;padding:4px 7px;text-align:center;font-family:Arial,sans-serif;font-size:11pt;";
   const header = headers
     .map(
       (value) =>
-        '<th style="' +
+        '<th bgcolor="#0b5394" style="' +
         style +
-        'background-color:#16365c;color:#fff;font-weight:bold;">' +
+        'background-color:#0b5394;color:#ffffff;font-weight:bold;">' +
         value +
         "</th>",
     )

@@ -3,11 +3,10 @@ import { fullDate } from "../../../server/src/v2/templates";
 import { api } from "../api";
 import { useSave } from "./dialogs";
 import { useView } from "./context";
+import { LeaveDialog } from "./People";
 import { ErrorNotice, Section } from "../components/ui";
 export function MissingAgentActions({ code }: { code: string }) {
-  const [left, setLeft] = useState(false),
-    [date, setDate] = useState(""),
-    [kind, setKind] = useState("Resigned");
+  const [left, setLeft] = useState(false);
   const { save, busy, error } = useSave();
   return (
     <div>
@@ -33,56 +32,12 @@ export function MissingAgentActions({ code }: { code: string }) {
       <button
         type="button"
         className="secondary small"
-        onClick={() => setLeft(!left)}
+        onClick={() => setLeft(true)}
       >
         Mark as left
       </button>
       {left && (
-        <form
-          className="record-form"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void save(
-              () =>
-                api(`/v2/departures/${encodeURIComponent(code)}`, "PUT", {
-                  lastWorkingDay: date,
-                  kind,
-                }),
-              "Marked as left. History kept.",
-            );
-          }}
-        >
-          <label>
-            Last working day
-            <input
-              type="date"
-              required
-              value={date}
-              onChange={(event) => setDate(event.target.value)}
-            />
-          </label>
-          <label>
-            Type
-            <select
-              value={kind}
-              onChange={(event) => setKind(event.target.value)}
-            >
-              {[
-                "Resigned",
-                "Resigned on the spot",
-                "Terminated",
-                "No-show termination",
-                "Moved to another team",
-                "Other",
-              ].map((value) => (
-                <option key={value}>{value}</option>
-              ))}
-            </select>
-          </label>
-          <button className="primary small" disabled={busy}>
-            Save left record
-          </button>
-        </form>
+        <LeaveDialog code={code} name={code} close={() => setLeft(false)} />
       )}
     </div>
   );

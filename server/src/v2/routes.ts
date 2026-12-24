@@ -42,6 +42,7 @@ import { scheduleOf } from "../db/repo.js";
 import { statusMapView } from "./statusMap.js";
 import { record } from "../db/journal.js";
 import { actionRoutes } from "./actionRoutes.js";
+import { peopleRoutes } from "./peopleRoutes.js";
 import { openItems, unreadComments } from "./actions.js";
 import { reportDay } from "./home.js";
 import { shortName } from "./templates.js";
@@ -60,6 +61,7 @@ import { dayFacts, waiverLabels } from "./facts.js";
 export function v2Routes(db: Db, config: Config, today: () => string) {
   const router = Router();
   router.use(actionRoutes(db, config, today));
+  router.use(peopleRoutes(db, config, today));
   const own = (agent: string) =>
     !!db
       .prepare("SELECT 1 FROM agents WHERE code=? AND owner_group='mine'")
@@ -245,82 +247,6 @@ export function v2Routes(db: Db, config: Config, today: () => string) {
         res.sendStatus(204);
       },
     ),
-  );
-  router.get(
-    "/departures",
-    endpoint({}, (_input, _req, res) =>
-      res.json(
-        db
-          .prepare(
-            "SELECT d.code,a.first_name AS name,d.last_working_day AS lastWorkingDay,d.kind FROM owner_departures d JOIN agents a ON a.code=d.code WHERE a.owner_group='mine' ORDER BY d.last_working_day DESC",
-          )
-          .all(),
-      ),
-    ),
-  );
-  router.put(
-    "/departures/:code",
-    endpoint(
-      {
-        params: z.strictObject({ code }),
-        body: z.strictObject({
-          lastWorkingDay: day,
-          kind: z.enum([
-            "Resigned",
-            "Resigned on the spot",
-            "Terminated",
-            "No-show termination",
-            "Moved to another team",
-            "Other",
-          ]),
-        }),
-      },
-      ({ params, body }, _req, res) => {
-        if (!own(params.code)) return notFound(res, "Agent");
-        db.transaction(() => {
-          record(db, [
-            {
-              table: "owner_departures",
-              key: { code: params.code },
-              row: {
-                code: params.code,
-                last_working_day: body.lastWorkingDay,
-                kind: body.kind,
-              },
-              kind: "left",
-              code: params.code,
-              date: body.lastWorkingDay,
-              reason: body.kind,
-            },
-          ]);
-          refreshAttendanceRules(
-            db,
-            today(),
-            config.sources.attendance.enabled,
-          );
-        })();
-        res.sendStatus(204);
-      },
-    ),
-  );
-  router.delete(
-    "/departures/:code",
-    endpoint({ params: z.strictObject({ code }) }, ({ params }, _req, res) => {
-      if (!own(params.code)) return notFound(res, "Agent");
-      db.transaction(() => {
-        record(db, [
-          {
-            table: "owner_departures",
-            key: { code: params.code },
-            row: null,
-            kind: "brought-back",
-            code: params.code,
-          },
-        ]);
-        refreshAttendanceRules(db, today(), config.sources.attendance.enabled);
-      })();
-      res.sendStatus(204);
-    }),
   );
   router.get(
     "/corrections",

@@ -120,6 +120,43 @@ export const ownerBackupSchema = z
     reviewLists: z
       .array(z.strictObject({ key: text, value: arrayJson }))
       .optional(),
+    departureChecks: z
+      .array(
+        z.strictObject({
+          code: text,
+          item: text,
+          state: z.enum(["done", "skipped"]),
+        }),
+      )
+      .optional(),
+    agentPauses: z
+      .array(
+        z.strictObject({
+          code: text,
+          from_date: z.iso.date(),
+          to_date: text,
+          reason: text,
+        }),
+      )
+      .optional(),
+    coachingExcused: z
+      .array(
+        z.strictObject({ code: text, cycle_from: z.iso.date(), reason: text }),
+      )
+      .optional(),
+    ownerAgents: z
+      .array(
+        z.strictObject({
+          code: text,
+          first_name: text,
+          full_name: text,
+          account: text,
+          line: text,
+          hire_date: text,
+          merged: z.number().int(),
+        }),
+      )
+      .optional(),
     attendancePreferences: z
       .array(
         z.strictObject({
@@ -264,6 +301,10 @@ export type OwnerBackup = z.infer<typeof ownerBackupSchema>;
 
 // Delete order respects the follow-up foreign key. Insert order is the reverse.
 const tables = [
+  ["departure_checks", "departureChecks", "code,item"],
+  ["agent_pauses", "agentPauses", "code,from_date"],
+  ["coaching_excused", "coachingExcused", "code,cycle_from"],
+  ["owner_agents", "ownerAgents", "code"],
   ["day_overrides", "dayOverrides", "code"],
   ["item_actions", "itemActions", "id"],
   ["review_lists", "reviewLists", "key"],
@@ -331,6 +372,11 @@ export function restoreOwner(db: Db, data: OwnerBackup) {
       ).run(row);
     }
   }
+  // Hand-added agents must still be on the roster after a restore.
+  db.prepare(
+    `INSERT OR IGNORE INTO agents(code,first_name,full_name,account,account2,dtl,tl,stl,title,hire_date,owner_group,active)
+     SELECT code,first_name,full_name,account,'','','','','',NULLIF(hire_date,''),'mine',1 FROM owner_agents WHERE merged=0`,
+  ).run();
   for (const { table, rows } of notes) {
     const keep = db.prepare(
       `UPDATE ${table} SET note=@note WHERE code=@code AND date=@date`,

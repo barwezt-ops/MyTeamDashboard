@@ -211,7 +211,14 @@ function flatOwner(owner: Rows["owner"]) {
               : "date" in row && "code" in row
                 ? row.code + "|" + row.date
                 : "code" in row
-                  ? row.code
+                  ? [
+                      row.code,
+                      "item" in row && row.item,
+                      "from_date" in row && row.from_date,
+                      "cycle_from" in row && row.cycle_from,
+                    ]
+                      .filter(Boolean)
+                      .join("|")
                   : row.key),
       value: row,
     })),

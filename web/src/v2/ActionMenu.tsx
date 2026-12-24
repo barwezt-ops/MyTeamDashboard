@@ -8,6 +8,7 @@ import { Modal } from "../components/design";
 import { ErrorNotice } from "../components/ui";
 import { useShared } from "./context";
 import { DayEditor } from "./DayEditor";
+import { LeaveDialog, PauseDialog } from "./People";
 
 export type Part = "late" | "missing" | "break" | "absence";
 export const partNames: Record<Part, string> = {
@@ -30,6 +31,8 @@ export type ActionTarget = {
   changed?: boolean;
   /** The team schedule list can only be hidden. */
   hideOnly?: boolean;
+  /** Leaver questions have their own buttons instead of this menu. */
+  answered?: boolean;
 };
 
 export const flagTarget = (
@@ -54,6 +57,7 @@ export const flagTarget = (
   parts: flag.parts ?? [],
   changed: flag.kind.startsWith("changed-"),
   hideOnly: flag.kind === "status-map",
+  answered: flag.kind.startsWith("leaver"),
 });
 
 /** Saves one action and offers Undo for ten seconds. */
@@ -177,6 +181,7 @@ function Actions({
   edit: () => void;
 }) {
   const [step, setStep] = useState<"" | "clear" | "hide" | "remind">("");
+  const [person, setPerson] = useState<"" | "leave" | "pause">("");
   const [dates, setDates] = useState(target.dates);
   const [parts, setParts] = useState<Part[]>(target.parts);
   const [note, setNote] = useState("");
@@ -210,6 +215,17 @@ function Actions({
     list.includes(value)
       ? list.filter((item) => item !== value)
       : [...list, value];
+  if (person === "leave")
+    return <LeaveDialog code={target.code} name={target.name} close={close} />;
+  if (person === "pause")
+    return (
+      <PauseDialog
+        code={target.code}
+        name={target.name}
+        today={today}
+        close={close}
+      />
+    );
   return (
     <Modal title="Actions" close={close}>
       <div className="record-form">
@@ -286,6 +302,24 @@ function Actions({
               >
                 Coach
               </button>
+              {!target.hideOnly && (
+                <>
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => setPerson("leave")}
+                  >
+                    Mark as left
+                  </button>
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => setPerson("pause")}
+                  >
+                    Pause
+                  </button>
+                </>
+              )}
             </div>
             {step === "clear" && (
               <>
@@ -379,6 +413,7 @@ export function ActionMenu({
   today: string;
 }) {
   const [open, setOpen] = useState<"" | "menu" | "edit">("");
+  if (target.answered) return null;
   return (
     <span onClick={(event) => event.stopPropagation()}>
       <button
