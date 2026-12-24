@@ -10,6 +10,8 @@ import {
 import { ActionMenu, flagTarget } from "../v2/ActionMenu";
 import { BulkActions } from "../v2/Review";
 import { useRef, useState } from "react";
+import type { Changes } from "../../../server/src/db/comfort";
+import { SinceLastPaste } from "../v2/Comfort";
 import { Link, useNavigate } from "react-router-dom";
 import { Star } from "lucide-react";
 import type { HomeView } from "../../../server/src/v2/home";
@@ -581,7 +583,13 @@ function ShoutOut({ view }: { view: HomeView }) {
 }
 
 export function Home() {
-  const result = useView<HomeView & { closing: Closing }>("/v2/home");
+  const result = useView<
+    HomeView & {
+      closing: Closing;
+      sinceLast: Changes | null;
+      readLine: string | null;
+    }
+  >("/v2/home");
   const needs = useRef<HTMLDivElement>(null);
   const view = result.data;
   useHead(undefined, view?.summary);
@@ -616,6 +624,7 @@ export function Home() {
           {view.scheduleNotice} <Link to="/schedule">Edit schedule</Link>
         </p>
       )}
+      <SinceLastPaste changes={view.sinceLast} read={view.readLine} />
       {view.closing && <ClosingCard card={view.closing} />}
       <FirstRow view={view} />
       {view.calls && (

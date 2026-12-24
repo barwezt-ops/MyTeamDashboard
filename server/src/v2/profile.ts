@@ -1,6 +1,13 @@
 // One agent's record: this cycle against the team, six cycles of history,
 // recorded patterns, coaching, notes and discrepancies.
 import { callsView } from "./calls.js";
+import type { LadderStep } from "../db/comfort.js";
+import {
+  ladderStanding,
+  latenessSplit,
+  oneOnOne,
+  splitText,
+} from "./comfort.js";
 import type { DiscrepancyRow } from "../api/dto.js";
 import { weekday, weekdays } from "../parse/normalize.js";
 import { absenceCounts, absenceTypes } from "./absences.js";
@@ -161,6 +168,7 @@ export function profileView(
   data: DashboardData,
   code: string,
   discrepancies: DiscrepancyRow[],
+  ladder: LadderStep[] = [],
 ) {
   const agent = data.agents.find((row) => row.code === code);
   if (!agent) return null;
@@ -191,6 +199,10 @@ export function profileView(
     };
   });
   const mtd = agent.mtd as Record<string, unknown> | null;
+  const recorded = agent.calendar.flatMap((day) =>
+    day.attendance ? [day.attendance] : [],
+  );
+  const calls = callsView(data, agent);
   const timeline = agent.coaching.map((row) => {
     const followUp = agent.followUps.find((f) => f.coaching_id === row.id);
     return {
@@ -250,11 +262,16 @@ export function profileView(
       counted: countedIncident(row, data.settings),
     })),
     calls: {
-      this: callsView(data, agent),
+      this: calls,
       last: callsView(data, agent, "last"),
       seven: callsView(data, agent, "seven"),
     },
     scorecard,
+    lateness: {
+      split: splitText(latenessSplit(recorded)),
+      ladder: ladderStanding(recorded, ladder),
+    },
+    oneOnOne: oneOnOne(data, agent, calls),
     calendar: gridCells(agent, today, data.settings.excludedFinalStatuses),
     next7: agent.next14.slice(0, 7).map((day) => ({
       date: day.date,

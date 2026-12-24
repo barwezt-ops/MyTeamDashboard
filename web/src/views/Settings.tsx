@@ -29,6 +29,7 @@ import { StatusMap } from "./StatusMap";
 import { ActivityLog, ReasonSettings } from "../v2/Review";
 import { ChecklistSettings } from "../v2/People";
 import { FollowupSettings } from "../v2/WfmFollowup";
+import { ComfortSettings } from "../v2/Comfort";
 
 function result(run: SyncRun | null | undefined) {
   if (run?.ok === true)
@@ -253,6 +254,11 @@ export function Settings({
               }
             >
               <div className="panel-body source-details">
+                {source.job === "attendance" && data.pasteCheck && (
+                  <p className={data.pasteCheck.ok ? "" : "warnings"}>
+                    {data.pasteCheck.text}
+                  </p>
+                )}
                 {source.job === "callStats" && (
                   <p>{phoneRange(data.phoneRange)}</p>
                 )}
@@ -342,6 +348,7 @@ export function Settings({
       <ReasonSettings />
       <ChecklistSettings />
       <FollowupSettings />
+      <ComfortSettings />
       <ActivityLog />
       <Section title="Source configuration">
         <details className="panel-body">

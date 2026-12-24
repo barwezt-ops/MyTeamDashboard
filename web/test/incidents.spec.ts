@@ -36,7 +36,7 @@ test("breaks and roaming: cascade flag, profile, Team counts, grid, prep, source
   await expect(
     table.getByRole("columnheader", { name: "Roaming", exact: true }),
   ).toBeVisible();
-  const row = table.locator("tbody tr").filter({ hasText: "Avery Stone" });
+  const row = table.locator("tbody tr").filter({ hasText: "Avery S." });
   const columns = await table.locator("thead th").allTextContents();
   await expect(
     row

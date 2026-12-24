@@ -1954,3 +1954,48 @@ ol.timeline.panel-body {
 .wfm-actions {
   flex-wrap: nowrap;
 }
+
+/* Quick filters, the last-paste line and the lateness ladder */
+.quick-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-bottom: 12px;
+}
+.quick-filters .chip {
+  border: 1px solid var(--line);
+  cursor: pointer;
+  min-height: 32px;
+}
+.quick-filters .chip[aria-pressed="true"] {
+  background: var(--good-bg);
+  color: var(--good);
+  border-color: currentColor;
+}
+.since-paste .link-button {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.since-paste .link-button:disabled {
+  text-decoration: none;
+  cursor: default;
+}
+.ladder-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: end;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px;
+  min-width: 0;
+}
+.ladder-row label {
+  flex: 1 1 130px;
+  min-width: 0;
+}

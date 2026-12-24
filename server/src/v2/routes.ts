@@ -45,6 +45,15 @@ import { actionRoutes } from "./actionRoutes.js";
 import { peopleRoutes } from "./peopleRoutes.js";
 import { scheduleRoutes } from "./scheduleRoutes.js";
 import { wfmRoutes } from "./wfmRoutes.js";
+import {
+  comfortPreferences,
+  comfortSchema,
+  saveComfort,
+  syncSummary,
+} from "../db/comfort.js";
+import { quickTags, readLine } from "./comfort.js";
+import { wfmRequests } from "./wfm.js";
+import { newHireBadge } from "./profile.js";
 import { closingCard } from "./closing.js";
 import { openItems, unreadComments } from "./actions.js";
 import { reportDay } from "./home.js";
@@ -387,12 +396,47 @@ export function v2Routes(db: Db, config: Config, today: () => string) {
     ),
   );
   const current = () => dashboardData(db, config, today());
+  const tagsFor = (data: ReturnType<typeof current>) => {
+    const open = new Set(
+      wfmRequests(db, config, data.today)
+        .filter((row) => row.state !== "Done")
+        .map((row) => row.code),
+    );
+    const tags = quickTags(
+      data,
+      open,
+      (hired) => !!newHireBadge(hired, data.today),
+    );
+    return (code: string) => tags.get(code) ?? [];
+  };
   router.get(
     "/home",
     endpoint({}, (_input, _req, res) => {
       const data = current();
-      res.json({ ...homeView(data), closing: closingCard(db, config, data) });
+      const { read, changes } = syncSummary(db);
+      res.json({
+        ...homeView(data),
+        closing: closingCard(db, config, data),
+        sinceLast: changes ?? null,
+        readLine: read ? readLine(read) : null,
+      });
     }),
+  );
+  router.get(
+    "/comfort-preferences",
+    endpoint({}, (_input, _req, res) => res.json(comfortPreferences(db))),
+  );
+  router.put(
+    "/comfort-preferences",
+    endpoint(
+      {
+        body: z.strictObject({
+          ladder: comfortSchema.shape.ladder.unwrap().optional(),
+          quietPatterns: comfortSchema.shape.quietPatterns.unwrap().optional(),
+        }),
+      },
+      ({ body }, _req, res) => res.json(saveComfort(db, body)),
+    ),
   );
   router.get(
     "/counts",
@@ -435,7 +479,13 @@ export function v2Routes(db: Db, config: Config, today: () => string) {
     "/grid",
     endpoint({ query: cycleQuery }, ({ query }, _req, res) => {
       const { data, cycles } = forCycle(query.cycle);
-      res.json({ ...gridView(data), cycles });
+      const view = gridView(data);
+      const tags = tagsFor(data);
+      res.json({
+        ...view,
+        rows: view.rows.map((row) => ({ ...row, quick: tags(row.code) })),
+        cycles,
+      });
     }),
   );
   router.get(
@@ -443,7 +493,13 @@ export function v2Routes(db: Db, config: Config, today: () => string) {
     endpoint({ query: cycleQuery }, ({ query }, _req, res) => {
       const { data, cycles } = forCycle(query.cycle);
       const previous = dashboardData(db, config, today(), data.prior.from);
-      res.json({ ...teamView(data, previous), cycles });
+      const view = teamView(data, previous);
+      const tags = tagsFor(data);
+      res.json({
+        ...view,
+        rows: view.rows.map((row) => ({ ...row, quick: tags(row.code) })),
+        cycles,
+      });
     }),
   );
   router.get(
@@ -456,6 +512,7 @@ export function v2Routes(db: Db, config: Config, today: () => string) {
           data,
           params.code,
           discrepanciesOf(db, "d.code=?", [params.code]),
+          comfortPreferences(db).ladder,
         );
         if (!view) return notFound(res, "Agent in your team");
         res.json({ ...view, cycles });

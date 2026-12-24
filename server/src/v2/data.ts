@@ -12,6 +12,7 @@ import {
   wfmLeft,
 } from "../db/people.js";
 import { overridesOf } from "../db/overrides.js";
+import { comfortPreferences } from "../db/comfort.js";
 import { wfmFacts } from "./wfmFacts.js";
 import { readCallDays } from "./callSource.js";
 import {
@@ -214,6 +215,13 @@ export function dashboardData(
   const callRows = callPeriodRows(callDays, "", cycle, today);
   const incidentsFor = groupByCode(readIncidents(db));
   const qaConnected = !!config.sources.qa?.enabled;
+  const { quietPatterns } = comfortPreferences(db);
+  const heard = ({ id }: { id: string }) =>
+    !quietPatterns.includes(
+      id.startsWith("late-")
+        ? "late-weekday"
+        : (id as (typeof quietPatterns)[number]),
+    );
 
   const agents = mine.map((agent) => {
     const { code } = agent;
@@ -334,7 +342,7 @@ export function dashboardData(
 
     const qa = qaFor(code);
     const currentQa = qa.filter((row) => within(row.date, cycle));
-    const patternsFound = findPatterns(days, current, isOff);
+    const patternsFound = findPatterns(days, current, isOff).filter(heard);
     // Login and logout both well before WFM's shift: the shift is likely wrong.
     const length = (() => {
       const own = patterns
@@ -464,7 +472,7 @@ export function dashboardData(
               unexplained(flagDays),
               unexplained(flagCycle),
               isOff,
-            ),
+            ).filter(heard),
           }),
         ];
     const explainedFlags = silent

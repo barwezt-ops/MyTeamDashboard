@@ -383,7 +383,7 @@ export function prepView(data: DashboardData, code: string) {
   ];
   return {
     code,
-    name: agent.fullName || agent.firstName,
+    name: say.shortName(agent),
     choices: data.agents.map((agent) => ({
       code: agent.code,
       name: say.shortName(agent),

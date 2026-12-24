@@ -8,6 +8,48 @@ import { LoadError, Person, Skeleton } from "../v2/parts";
 const range = (from: string, to: string) =>
   from === to ? shortDate(from) : `${shortDate(from)} to ${shortDate(to)}`;
 
+function Fortnight({ view }: { view: BoardView }) {
+  return (
+    <Section
+      title="Next 14 days by line"
+      action={<span className="panel-note">Leave and short days</span>}
+    >
+      {view.nextFortnight.length ? (
+        <ul className="facts" aria-label="Next 14 days by line">
+          {view.nextFortnight.map((row) => (
+            <li key={row.line}>
+              <h3>{row.line}</h3>
+              {!!row.short.length && (
+                <p className="short">
+                  Below {row.baseline}:{" "}
+                  {row.short
+                    .map(
+                      (day) =>
+                        `${shortDate(day.date)} (${day.scheduled} scheduled)`,
+                    )
+                    .join(", ")}
+                </p>
+              )}
+              <p>
+                {row.leave.length
+                  ? row.leave
+                      .map(
+                        (span) =>
+                          `${span.name}: ${span.type}, ${range(span.from, span.to)}`,
+                      )
+                      .join(" · ")
+                  : "No leave on the schedule."}
+              </p>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Empty>No leave or short days in the next two weeks.</Empty>
+      )}
+    </Section>
+  );
+}
+
 function Board({ view }: { view: BoardView }) {
   return (
     <Section
@@ -144,6 +186,7 @@ export function Queues() {
       </p>
       <Board view={view} />
       <Coverage view={view} />
+      <Fortnight view={view} />
       <div className="queue-lower">
         <Section
           title="Leave calendar"

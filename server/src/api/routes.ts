@@ -17,6 +17,7 @@ import {
 } from "../db/repo.js";
 import type { Config, SourceKey } from "../config.js";
 import type { SyncService } from "../sync/service.js";
+import { shortName } from "../v2/templates.js";
 import {
   mtdMismatchWarning,
   type Agent,
@@ -37,6 +38,8 @@ import {
   mtdMessageForCycle,
   pasteDiagnostics,
 } from "../sync/attendancePaste.js";
+import { syncSummary } from "../db/comfort.js";
+import { pasteAdvice, readLine } from "../v2/comfort.js";
 import { attendanceGaps } from "../v2/gaps.js";
 import { excluded } from "../parse/status.js";
 import { exportDiscrepancies } from "./export.js";
@@ -510,7 +513,16 @@ export function createRoutes(db: Db, config: Config, sync: SyncService) {
           .filter((agent) => agent.ownerGroup === "mine")
           .map((agent) => agent.code),
       );
+      const attendanceRun = lastRun(db, "attendance");
+      const read = syncSummary(db).read;
       const result: SyncStatus = {
+        pasteCheck: !sync.attendancePasteEnabled
+          ? null
+          : attendanceRun?.ok === false
+            ? { ok: false, text: pasteAdvice(attendanceRun.error ?? "") }
+            : read
+              ? { ok: true, text: "Read " + readLine(read) + "." }
+              : null,
         missingDays: attendanceGaps(db, cycle, date),
         phoneRange: db
           .prepare(
@@ -532,7 +544,7 @@ export function createRoutes(db: Db, config: Config, sync: SyncService) {
               )
               .map((agent) => ({
                 code: agent.code,
-                name: agent.fullName || agent.firstName,
+                name: shortName(agent),
               }))
           : [],
         attendanceThrough: db

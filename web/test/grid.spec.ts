@@ -132,7 +132,7 @@ test("team table: sort, columns, density, saved views and profile links", async 
   await reviewScreen(page, info, "phase-4-team");
 
   await table.getByRole("button", { name: "Late", exact: true }).click();
-  await expect(table.locator("tbody tr").first()).toContainText("Avery Stone");
+  await expect(table.locator("tbody tr").first()).toContainText("Avery S.");
   await expect(
     table.getByRole("columnheader", { name: "Late", exact: true }),
   ).toHaveAttribute("aria-sort", "descending");
@@ -150,7 +150,7 @@ test("team table: sort, columns, density, saved views and profile links", async 
     table.getByRole("columnheader", { name: "MTD OT Hours" }),
   ).toBeVisible();
   await expect(
-    table.locator("tbody tr").filter({ hasText: "Casey Hart" }),
+    table.locator("tbody tr").filter({ hasText: "Casey H." }),
   ).toContainText("1h 16m");
   await expectAccessible(page);
   await page.getByText("Columns", { exact: true }).click();
