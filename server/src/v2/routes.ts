@@ -34,6 +34,11 @@ import {
   eodReport,
   rosterReport,
 } from "./reports.js";
+import { statuses } from "../api/dto.js";
+import { statusLabels } from "../db/statusLabels.js";
+import { effectiveDay } from "../parse/effectiveDay.js";
+import { correctionsOf } from "../db/corrections.js";
+import { scheduleOf } from "../db/repo.js";
 import { statusMapView } from "./statusMap.js";
 import { reportDay } from "./home.js";
 import { shortName } from "./templates.js";
@@ -66,6 +71,222 @@ export function v2Routes(db: Db, config: Config, today: () => string) {
     !!db
       .prepare("SELECT 1 FROM attendance_days WHERE code=? AND date=?")
       .get(agent, date);
+  router.get(
+    "/why/:code/:date",
+    endpoint({ params: correctionParams }, ({ params }, _req, res) => {
+      if (!own(params.code)) return notFound(res, "Agent");
+      const raw = db
+        .prepare(
+          "SELECT code,date,raw,status,missing FROM attendance_days WHERE code=? AND date=?",
+        )
+        .get(params.code, params.date) as
+        import("../api/dto.js").AttendanceDay | undefined;
+      const context = db
+        .prepare(
+          "SELECT leave_label AS leave,leave_status AS leaveStatus,wfm_comment AS wfmComment FROM attendance_row_context WHERE code=? AND date=?",
+        )
+        .get(params.code, params.date) as
+        import("../parse/effectiveDay.js").RowContext | undefined;
+      const sheet = db
+        .prepare(
+          "SELECT note FROM attendance_sheet_comments WHERE code=? AND date=?",
+        )
+        .get(params.code, params.date) as { note: string } | undefined;
+      const owner = db
+        .prepare(
+          "SELECT label,note FROM attendance_corrections WHERE code=? AND date=?",
+        )
+        .get(params.code, params.date) as
+        { label: string; note: string } | undefined;
+      const used = raw
+        ? attendanceOf(
+            db,
+            { from: params.date, to: params.date },
+            params.code,
+          )[0]
+        : undefined;
+      res.json({
+        date: params.date,
+        wfmStatus: raw?.raw ?? "No attendance record",
+        leave: context?.leave ?? "",
+        tlComment: sheet?.note ?? "",
+        wfmAnswer: context?.wfmComment ?? "",
+        wfmMissing: raw?.missing ?? "",
+        wfmLateness: String(
+          JSON.parse(
+            (db
+              .prepare(
+                "SELECT fields FROM attendance_paste_details WHERE code=? AND date=?",
+              )
+              .pluck()
+              .get(params.code, params.date) as string | undefined) ?? "{}",
+          ).lateness ?? "",
+        ),
+        schedule:
+          scheduleOf(db, { from: params.date, to: params.date }, params.code)[0]
+            ?.raw ?? "Not on schedule",
+        override: owner ? `${owner.label}: ${owner.note}` : "None",
+        decision:
+          used?.effective ??
+          (raw
+            ? effectiveDay(
+                raw,
+                correctionsOf(db).get(params.code + "|" + params.date),
+                context,
+                statusLabels(db, config.statusMap),
+              ).effective
+            : null),
+      });
+    }),
+  );
+  router.put(
+    "/status-map",
+    endpoint(
+      {
+        body: z.strictObject({
+          label: z.string().trim().min(1).max(200),
+          status: z.enum(statuses),
+        }),
+      },
+      ({ body }, _req, res) => {
+        db.transaction(() => {
+          db.prepare(
+            "INSERT INTO status_label_mappings VALUES(?,?) ON CONFLICT(label) DO UPDATE SET status=excluded.status",
+          ).run(labelOf(body.label), body.status);
+          refreshAttendanceRules(
+            db,
+            today(),
+            config.sources.attendance.enabled,
+          );
+        })();
+        res.json(statusMapView(db, config));
+      },
+    ),
+  );
+  router.put(
+    "/attendance-exclusions/:code",
+    endpoint(
+      {
+        params: z.strictObject({ code }),
+        body: z.strictObject({ excluded: z.boolean() }),
+      },
+      ({ params, body }, _req, res) => {
+        if (!own(params.code)) return notFound(res, "Agent");
+        db.transaction(() => {
+          if (body.excluded)
+            db.prepare(
+              "INSERT OR IGNORE INTO attendance_exclusions VALUES(?)",
+            ).run(params.code);
+          else
+            db.prepare("DELETE FROM attendance_exclusions WHERE code=?").run(
+              params.code,
+            );
+          refreshAttendanceRules(
+            db,
+            today(),
+            config.sources.attendance.enabled,
+          );
+        })();
+        res.sendStatus(204);
+      },
+    ),
+  );
+  router.get(
+    "/attendance-exclusions",
+    endpoint({}, (_input, _req, res) =>
+      res.json(
+        db
+          .prepare(
+            "SELECT e.code,a.first_name AS name FROM attendance_exclusions e JOIN agents a ON a.code=e.code WHERE a.owner_group='mine'",
+          )
+          .all(),
+      ),
+    ),
+  );
+  router.post(
+    "/schedule-review/dismiss",
+    endpoint(
+      { body: z.strictObject({ members: z.array(code).min(1).max(10000) }) },
+      ({ body }, _req, res) => {
+        const current = discrepanciesOf(
+          db,
+          "d.rule_id='D5' AND d.state='open' AND a.owner_group='mine'",
+        ).find((row) => row.members);
+        const token = JSON.stringify([...new Set(body.members)].sort());
+        if (
+          !current ||
+          token !==
+            JSON.stringify(current.members!.map((row) => row.code).sort())
+        )
+          return refuse(
+            res,
+            "The schedule list changed. Refresh and review it again.",
+          );
+        db.prepare(
+          "INSERT INTO schedule_review_dismissals VALUES(1,?) ON CONFLICT(id) DO UPDATE SET members=excluded.members",
+        ).run(token);
+        res.sendStatus(204);
+      },
+    ),
+  );
+  router.get(
+    "/departures",
+    endpoint({}, (_input, _req, res) =>
+      res.json(
+        db
+          .prepare(
+            "SELECT d.code,a.first_name AS name,d.last_working_day AS lastWorkingDay,d.kind FROM owner_departures d JOIN agents a ON a.code=d.code WHERE a.owner_group='mine' ORDER BY d.last_working_day DESC",
+          )
+          .all(),
+      ),
+    ),
+  );
+  router.put(
+    "/departures/:code",
+    endpoint(
+      {
+        params: z.strictObject({ code }),
+        body: z.strictObject({
+          lastWorkingDay: day,
+          kind: z.enum([
+            "Resigned",
+            "Resigned on the spot",
+            "Terminated",
+            "No-show termination",
+            "Moved to another team",
+            "Other",
+          ]),
+        }),
+      },
+      ({ params, body }, _req, res) => {
+        if (!own(params.code)) return notFound(res, "Agent");
+        db.transaction(() => {
+          db.prepare(
+            "INSERT INTO owner_departures VALUES(?,?,?) ON CONFLICT(code) DO UPDATE SET last_working_day=excluded.last_working_day,kind=excluded.kind",
+          ).run(params.code, body.lastWorkingDay, body.kind);
+          refreshAttendanceRules(
+            db,
+            today(),
+            config.sources.attendance.enabled,
+          );
+        })();
+        res.sendStatus(204);
+      },
+    ),
+  );
+  router.delete(
+    "/departures/:code",
+    endpoint({ params: z.strictObject({ code }) }, ({ params }, _req, res) => {
+      if (!own(params.code)) return notFound(res, "Agent");
+      db.transaction(() => {
+        db.prepare("DELETE FROM owner_departures WHERE code=?").run(
+          params.code,
+        );
+        refreshAttendanceRules(db, today(), config.sources.attendance.enabled);
+      })();
+      res.sendStatus(204);
+    }),
+  );
   router.get(
     "/corrections",
     endpoint({}, (_input, _req, res) => {
@@ -125,8 +346,8 @@ export function v2Routes(db: Db, config: Config, today: () => string) {
           return notFound(res, "Recorded day in your team");
         const label = labelOf(body.label);
         if (
-          !Object.hasOwn(config.statusMap, label) ||
-          config.statusMap[label] === "Unknown"
+          !Object.hasOwn(statusLabels(db, config.statusMap), label) ||
+          statusLabels(db, config.statusMap)[label] === "Unknown"
         )
           return refuse(res, "Choose a known status label");
         db.transaction(() => {
@@ -136,7 +357,7 @@ export function v2Routes(db: Db, config: Config, today: () => string) {
             params.code,
             params.date,
             label,
-            config.statusMap[label],
+            statusLabels(db, config.statusMap)[label],
             body.note,
           );
           refreshAttendanceRules(

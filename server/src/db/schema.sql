@@ -146,3 +146,13 @@ CREATE TABLE IF NOT EXISTS call_days (
 );
 
 CREATE TABLE IF NOT EXISTS call_preferences (id INTEGER PRIMARY KEY CHECK(id=1), value TEXT NOT NULL);
+-- WFM comments never enter automatic exports or JSON backups.
+CREATE TABLE IF NOT EXISTS attendance_row_context (
+ code TEXT NOT NULL, date TEXT NOT NULL, leave_label TEXT NOT NULL DEFAULT '',
+ leave_status TEXT NOT NULL DEFAULT 'Unknown', wfm_comment TEXT NOT NULL DEFAULT '', PRIMARY KEY(code,date)
+);
+CREATE TABLE IF NOT EXISTS status_label_mappings (label TEXT PRIMARY KEY, status TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS attendance_preferences (id INTEGER PRIMARY KEY CHECK(id=1), value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS attendance_exclusions (code TEXT PRIMARY KEY);
+CREATE TABLE IF NOT EXISTS owner_departures (code TEXT PRIMARY KEY, last_working_day TEXT NOT NULL, kind TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS schedule_review_dismissals (id INTEGER PRIMARY KEY CHECK(id=1), members TEXT NOT NULL);

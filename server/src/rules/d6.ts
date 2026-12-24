@@ -14,6 +14,7 @@ export function d6(ctx: RuleContext) {
   const end = plusDays(ctx.today, 7);
   return ctx.schedule.flatMap((row) =>
     row.status === "Unknown" &&
+    !row.raw.trim() &&
     row.date >= ctx.from &&
     row.date <= end &&
     active.has(row.code) &&

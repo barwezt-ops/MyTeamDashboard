@@ -8,6 +8,7 @@ import { d4 } from "./d4.js";
 import { d5 } from "./d5.js";
 import { d6 } from "./d6.js";
 import { d7 } from "./d7.js";
+import { pasteDiagnostics } from "../sync/attendancePaste.js";
 import { agentsOf, attendanceOf, scheduleOf } from "../db/repo.js";
 
 export function attendanceFindings(ctx: RuleContext) {
@@ -21,13 +22,44 @@ export function runRules(
   preserveRoster = false,
 ) {
   const attendance = ctx.attendanceEnabled ? ctx.attendance : [];
-  const context = { ...ctx, attendance };
+  const diagnostics = pasteDiagnostics(db);
+  const attendanceExclusions = db
+    .prepare("SELECT code FROM attendance_exclusions")
+    .pluck()
+    .all() as string[];
+  const departedCodes = db
+    .prepare("SELECT code FROM owner_departures WHERE last_working_day < ?")
+    .pluck()
+    .all(ctx.today) as string[];
+  const context = {
+    ...ctx,
+    attendance,
+    attendanceExclusions,
+    departedCodes,
+    latestPasteCodes: diagnostics?.latestCodes,
+    latestPasteDate: diagnostics?.latestDate,
+  };
   const findings = [
     ...(ctx.attendanceEnabled ? attendanceFindings(context) : []),
     ...(preserveRoster ? [d6, d7] : [d5, d6, d7]).flatMap((rule) =>
       rule(context),
     ),
   ];
+  for (const row of findings.filter(
+    (row) =>
+      row.ruleId === "D1" && row.missing.startsWith("Not in your paste since"),
+  )) {
+    const prior = db
+      .prepare(
+        "SELECT id,date FROM discrepancies WHERE code=? AND rule_id='D1' AND missing LIKE 'Not in your paste since%' AND auto_cleared=0 ORDER BY date DESC LIMIT 1",
+      )
+      .get(row.code) as { id: string; date: string } | undefined;
+    if (prior) {
+      row.id = prior.id;
+      row.date = prior.date;
+      row.missing = `Not in your paste since ${prior.date}`;
+    }
+  }
   const insert =
     db.prepare(`INSERT INTO discrepancies (id,code,date,rule_id,severity,missing,source,created_at,updated_at)
     VALUES (@id,@code,@date,@ruleId,@severity,@missing,@source,@now,@now)
@@ -58,7 +90,8 @@ export function runRules(
       if (
         !ctx.scheduleMembers ||
         !agent ||
-        agent.active !== ctx.scheduleMembers.has(row.code)
+        (agent.active !== ctx.scheduleMembers.has(row.code) &&
+          !departedCodes.includes(row.code))
       )
         continue;
     }
@@ -83,7 +116,7 @@ export function refreshAttendanceRules(
   runRules(
     db,
     {
-      agents: agentsOf(db),
+      agents: agentsOf(db, today),
       attendance: attendanceOf(db, { from, to: today }),
       schedule: scheduleOf(db, { from, to: plusDays(today, 7) }),
       scheduleMembers: null,

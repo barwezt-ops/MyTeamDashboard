@@ -65,7 +65,9 @@ export const refusedHeader = (value: string) =>
 
 // Owner-approved exception is confined to the Attendance paste reader.
 export const pastePrivateHeader = (value: string) =>
-  value.trim().toLowerCase() !== "tl comment" && privateHeader(value);
+  !["tl comment", "wfm commen", "wfm comment"].includes(
+    value.trim().toLowerCase(),
+  ) && privateHeader(value);
 
 export function checkSourceHeaders(
   rows: string[][],

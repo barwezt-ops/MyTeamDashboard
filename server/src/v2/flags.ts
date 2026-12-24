@@ -17,6 +17,7 @@ export const severities = ["URGENT", "SOON", "LATER"] as const;
 export type Severity = (typeof severities)[number];
 export type Flag = {
   state?: "explained";
+  dates?: string[];
   id: string;
   code: string;
   kind: string;
@@ -28,7 +29,7 @@ export type Flag = {
   clause?: string;
   /** Changes whenever the facts do. Sent back when dismissing. */
   token: string;
-  action: "Coach" | "Review" | "View";
+  action: "Coach" | "Review" | "View" | "Map it";
 };
 export type Candidate = Omit<Flag, "id" | "code" | "token"> & {
   facts: string[];
@@ -182,6 +183,15 @@ export function candidateFlags(input: FlagInput): Candidate[] {
         .join(" · "),
       streak.map((day) => day.date),
       `exceeded breaks ${streak.length} days running`,
+    );
+  for (const day of cycle.filter((day) => day.effective?.conflict))
+    add(
+      "leave-worked-" + day.date,
+      "LATER",
+      "Review",
+      "Leave on file but worked. Check with WFM.",
+      day.date,
+      [day.date],
     );
   const absent = cycle.filter((day) => day.absence);
   if (absent.length) {

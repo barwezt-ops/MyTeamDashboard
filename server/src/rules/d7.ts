@@ -18,6 +18,8 @@ export function d7(ctx: RuleContext) {
       skip(row, attendance.get(dayKey(row.code, row.date)))
     )
       return [];
+    const current = attendance.get(dayKey(row.code, row.date));
+    if (current && absence.has(current.status)) return [];
     const key = dayKey(row.code, yesterday);
     const before = schedule.get(key);
     const actual = attendance.get(key);
@@ -31,7 +33,9 @@ export function d7(ctx: RuleContext) {
             row.code,
             ctx.today,
             "D7",
-            "Confirm return (was " + status + " yesterday)",
+            "Confirm return (was " +
+              (actual?.raw || before?.raw || status) +
+              " yesterday)",
             "schedule",
             "info",
           ),

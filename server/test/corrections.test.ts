@@ -274,10 +274,12 @@ it("ignores mentions of WFM's status before counting other labels and explains a
     ]);
   }
   paste("NCNS confirmed");
+  expect(
+    attendanceOf(db, { from: date, to: date })[0].correction,
+  ).toBeUndefined();
   expect(attendanceOf(db, { from: date, to: date })[0]).toMatchObject({
     raw: "NCNS",
     status: "Absent",
-    correction: { state: "explained", warning: "" },
   });
 });
 
@@ -328,22 +330,22 @@ it("explains flags/discrepancies without changing counts or shout-outs, and remo
   expect(discrepanciesOf(db).every((row) => !row.explanation)).toBe(true);
 });
 
-it("removes sheet overrides on the next paste, explains same-status comments, and keeps app precedence", () => {
+it("removes sheet overrides and settled explanations on the next paste, and keeps app precedence", () => {
   seed();
   paste("Forced Annual");
-  paste("Forced Annual", "Annual"); // Same mapped PTO: now an explanation.
+  paste("Forced Annual", "Annual"); // Different paid-leave labels remain distinct while WFM is waiting.
   expect(
     load().agents[0].calendar.find((row) => row.date === date)?.attendance
       ?.correction?.state,
-  ).toBe("explained");
+  ).toBe("corrected");
   paste("Forced Annual", "Forced Annual");
   expect(
     load().agents[0].calendar.find((row) => row.date === date)?.attendance
       ?.correction?.state,
-  ).toBe("explained");
+  ).toBeUndefined();
   expect(
     gridView(load()).rows[0].cells.find((row) => row.date === date)?.label,
-  ).toBe("Forced Annual · Explained");
+  ).toBe("Forced Annual");
   paste("");
   expect(attendanceOf(db, { from: date, to: date })[0]).toMatchObject({
     raw: "NCNS",

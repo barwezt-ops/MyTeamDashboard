@@ -16,6 +16,10 @@ export function absenceCounts(days: DayFacts[]) {
     AWOL: count((day) => day.absence === "AWOL"),
     Sick: count((day) => day.status === "Sick"),
     Casual: count((day) => day.status === "Casual"),
-    Unpaid: count((day) => day.status.includes("UPL")),
+    Unpaid: count(
+      (day) =>
+        day.status.includes("UPL") ||
+        !!day.effective?.halfLeave?.toLowerCase().includes("upl"),
+    ),
   };
 }

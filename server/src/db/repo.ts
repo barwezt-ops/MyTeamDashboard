@@ -7,9 +7,14 @@ import type {
   ScheduleDay,
   SyncRun,
 } from "../api/dto.js";
+import { localDate } from "../parse/normalize.js";
 import type { Window } from "../parse/schedule.js";
 import type { Db } from "./db.js";
-import { attendanceLabel, correctedDay, correctionsOf } from "./corrections.js";
+import { effectiveDay, type RowContext } from "../parse/effectiveDay.js";
+import { statusLabels } from "./statusLabels.js";
+import { attendancePreferences } from "../v2/attendancePreferences.js";
+import { minutes } from "../v2/templates.js";
+import { attendanceLabel, correctionsOf } from "./corrections.js";
 
 const agentFields =
   "code, first_name AS firstName, full_name AS fullName, account, account2, dtl, tl, stl, title, hire_date AS hireDate, last_working_day AS lastWorkingDay, owner_group AS ownerGroup, active";
@@ -19,14 +24,41 @@ const noteFields =
   "id, code, date, what_happened AS whatHappened, what_was_said AS whatWasSaid, next_step AS nextStep, follow_up_date AS followUpDate, done, created_at AS createdAt";
 const logFields =
   "id, job, started_at AS startedAt, finished_at AS finishedAt, ok, rows_read AS rowsRead, rows_kept AS rowsKept, warnings, error";
-export function agentsOf(db: Db): Agent[] {
+/** `asOf: null` reads the synced roster without any owner departure. */
+export function agentsOf(
+  db: Db,
+  asOf: string | null = localDate("Africa/Cairo"),
+): Agent[] {
+  const departures = new Map(
+    (asOf !== null &&
+    db
+      .prepare(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='owner_departures'",
+      )
+      .get()
+      ? (db
+          .prepare(
+            "SELECT code,last_working_day AS lastWorkingDay FROM owner_departures",
+          )
+          .all() as { code: string; lastWorkingDay: string }[])
+      : []
+    ).map((row) => [row.code, row]),
+  );
   return (
     db
       .prepare(
         "SELECT " + agentFields + " FROM agents ORDER BY first_name,code",
       )
       .all() as Agent[]
-  ).map((row) => ({ ...row, active: Boolean(row.active) }));
+  ).map((row) => {
+    const departure = departures.get(row.code);
+    return {
+      ...row,
+      active:
+        Boolean(row.active) && !(departure && departure.lastWorkingDay < asOf!),
+      ...(departure ? { lastWorkingDay: departure.lastWorkingDay } : {}),
+    };
+  });
 }
 export function saveAgent(db: Db, agent: Agent, now: string) {
   db.prepare(
@@ -35,16 +67,21 @@ export function saveAgent(db: Db, agent: Agent, now: string) {
   ).run({ ...agent, active: Number(agent.active), now });
 }
 export function scheduleOf(db: Db, { from, to }: Window, code?: string) {
-  return db
+  const rows = db
     .prepare(
       "SELECT code,date,raw,status,shift_start AS shiftStart FROM schedule_days WHERE date BETWEEN ? AND ?" +
         (code ? " AND code=?" : "") +
         " ORDER BY date",
     )
     .all(from, to, ...(code ? [code] : [])) as ScheduleDay[];
+  const map = statusLabels(db, {});
+  if (!Object.keys(map).length) return rows;
+  return rows.map((row) => {
+    const label = row.raw.trim().toLowerCase();
+    return Object.hasOwn(map, label) ? { ...row, status: map[label] } : row;
+  });
 }
 export function attendanceOf(db: Db, { from, to }: Window, code?: string) {
-  const corrections = correctionsOf(db);
   const rows = db
     .prepare(
       "SELECT code,date,raw,status,missing FROM attendance_days WHERE date BETWEEN ? AND ?" +
@@ -52,17 +89,93 @@ export function attendanceOf(db: Db, { from, to }: Window, code?: string) {
         " ORDER BY date",
     )
     .all(from, to, ...(code ? [code] : [])) as AttendanceDay[];
-  if (!corrections.size) return rows;
-  return rows.map((row) =>
-    correctedDay(row, corrections.get(row.code + "|" + row.date)),
+  if (!rows.length) return rows;
+  const corrections = correctionsOf(db);
+  const hasContext = db
+    .prepare(
+      "SELECT 1 FROM sqlite_master WHERE type='table' AND name='attendance_row_context'",
+    )
+    .get();
+  const contexts = new Map(
+    (hasContext
+      ? (db
+          .prepare(
+            "SELECT code,date,leave_label AS leave,leave_status AS leaveStatus,wfm_comment AS wfmComment FROM attendance_row_context WHERE date BETWEEN ? AND ?",
+          )
+          .all(from, to) as (RowContext & { code: string; date: string })[])
+      : []
+    ).map((row) => [row.code + "|" + row.date, row]),
   );
+  const map = statusLabels(db);
+  const overrides = new Set(
+    (db
+      .prepare(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='status_label_mappings'",
+      )
+      .get()
+      ? db.prepare("SELECT label FROM status_label_mappings").pluck().all()
+      : []) as string[],
+  );
+  if (!contexts.size && !corrections.size && !overrides.size) return rows;
+  const details = new Map(
+    (
+      db
+        .prepare(
+          "SELECT code,date,fields FROM attendance_paste_details WHERE date BETWEEN ? AND ?",
+        )
+        .all(from, to) as { code: string; date: string; fields: string }[]
+    ).map((row) => [row.code + "|" + row.date, JSON.parse(row.fields)]),
+  );
+  const comments = new Map(
+    (db
+      .prepare(
+        "SELECT 1 FROM sqlite_master WHERE type='table' AND name='attendance_sheet_comments'",
+      )
+      .get()
+      ? (db
+          .prepare(
+            "SELECT code,date,note FROM attendance_sheet_comments WHERE date BETWEEN ? AND ?",
+          )
+          .all(from, to) as { code: string; date: string; note: string }[])
+      : []
+    ).map((row) => [row.code + "|" + row.date, row]),
+  );
+  return rows.map((row) => {
+    const key = row.code + "|" + row.date;
+    const correction = corrections.get(key);
+    const context = contexts.get(key);
+    const mapped = overrides.has(row.raw.trim().toLowerCase())
+      ? { ...row, status: map[row.raw.trim().toLowerCase()] }
+      : row;
+    if (!context && !correction) return mapped;
+    const fields = details.get(key) ?? {};
+    const comment = comments.get(key);
+    return effectiveDay(
+      mapped,
+      correction?.source !== "app" &&
+        correction?.label &&
+        overrides.has(correction.label)
+        ? { ...correction, status: map[correction.label] }
+        : correction,
+      {
+        ...context,
+        leave: context?.leave ?? "",
+        wfmComment: context?.wfmComment ?? "",
+        login: fields.login,
+        logout: fields.logout,
+        tlComment: comment?.note,
+        statusMapped: overrides.has(row.raw.trim().toLowerCase()),
+      },
+      map,
+    );
+  });
 }
 export function discrepanciesOf(
   db: Db,
   where = "1=1",
   params: (string | number)[] = [],
 ) {
-  const rows = db
+  const stored = db
     .prepare(
       "SELECT " +
         discFields +
@@ -71,24 +184,53 @@ export function discrepanciesOf(
         " ORDER BY d.date DESC,d.code,d.rule_id",
     )
     .all(...params) as DiscrepancyRow[];
-  const corrections = correctionsOf(db);
-  return rows.map((row) => {
-    if (row.source === "roster") return row;
-    const correction = corrections.get(row.code + "|" + row.date);
-    if (!correction) return row;
-    const actual = db
-      .prepare(
-        "SELECT code,date,raw,status,missing FROM attendance_days WHERE code=? AND date=?",
-      )
-      .get(row.code, row.date) as AttendanceDay | undefined;
-    return {
-      ...row,
-      ...(correction.label === null ? { explanation: correction.note } : {}),
-      ...(actual
-        ? { attendanceLabel: attendanceLabel(correctedDay(actual, correction)) }
-        : {}),
-    };
-  });
+  const missingSchedule = stored.filter(
+    (row) => row.ruleId === "D5" && row.missing === "Not on schedule",
+  );
+  const token = JSON.stringify(missingSchedule.map((row) => row.code).sort());
+  const dismissed = db
+    .prepare("SELECT members FROM schedule_review_dismissals WHERE id=1")
+    .pluck()
+    .get();
+  const rows = stored.filter((row) => !missingSchedule.includes(row));
+  if (missingSchedule.length && token !== dismissed)
+    rows.push({
+      ...missingSchedule[0],
+      firstName: "Team",
+      missing: `${missingSchedule.length} agents are not on the schedule tab`,
+      members: missingSchedule.map((row) => ({
+        code: row.code,
+        name: row.firstName,
+      })),
+    });
+  const cutoff = attendancePreferences(db).ignoreMissingUnder;
+  const dates = rows.map((row) => row.date).sort();
+  const effective = new Map(
+    (dates.length
+      ? attendanceOf(db, { from: dates[0], to: dates.at(-1)! })
+      : []
+    ).map((row) => [row.code + "|" + row.date, row]),
+  );
+  return rows
+    .filter(
+      (row) =>
+        row.state !== "open" ||
+        row.ruleId !== "D4" ||
+        cutoff === null ||
+        (minutes(row.missing) ?? Infinity) >= cutoff,
+    )
+    .map((row) => {
+      if (row.source === "roster") return row;
+      const actual = effective.get(row.code + "|" + row.date);
+      const correction = actual?.correction;
+      return {
+        ...row,
+        ...(correction?.state === "explained" && !correction.warning
+          ? { explanation: correction.note }
+          : {}),
+        ...(actual ? { attendanceLabel: attendanceLabel(actual) } : {}),
+      };
+    });
 }
 export function notesOf(
   db: Db,

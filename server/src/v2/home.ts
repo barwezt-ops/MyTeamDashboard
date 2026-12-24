@@ -283,7 +283,10 @@ export function homeView(data: DashboardData) {
       : null;
   const needs = data.flags
     .filter((flag) => flag.kind !== "pace" || !paceSummary)
-    .map((flag) => ({ ...flag, name: names.get(flag.code)! }));
+    .map((flag) => ({
+      ...flag,
+      name: flag.kind === "status-map" ? "Team" : names.get(flag.code)!,
+    }));
   const urgentFlags = data.flags.filter((flag) => flag.severity === "URGENT");
   const urgentCodes = [...new Set(urgentFlags.map((flag) => flag.code))];
   const urgent = {

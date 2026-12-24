@@ -3,7 +3,7 @@ import type { Db } from "./db.js";
 import { labelOf } from "../parse/normalize.js";
 
 export type Correction = {
-  source: "sheet" | "app";
+  source: "sheet" | "app" | "leave";
   note: string;
   label: string | null;
   status: Status | null;
@@ -11,7 +11,7 @@ export type Correction = {
   wfmStatus: Status;
   wfmMissing: string | null;
   state: "corrected" | "explained" | "updated" | "waived";
-  waivers?: { late: boolean; missing: boolean };
+  waivers?: { late: boolean; missing: boolean; break?: boolean };
   warning?: string;
 };
 export type CorrectionListRow = Correction & {
@@ -38,6 +38,9 @@ export function commentWaivers(note: string) {
   return {
     late: waive && /\b(?:late|lateness)\b/i.test(note),
     missing: waive && /\bmissing\b/i.test(note),
+    ...(waive && /\b(?:exceeding|exceeded|break)\b/i.test(note)
+      ? { break: true }
+      : {}),
   };
 }
 
@@ -82,7 +85,9 @@ export function correctionsOf(db: Db) {
         key,
         {
           ...row,
-          ...(waiver?.late || waiver?.missing ? { waivers: waiver } : {}),
+          ...(waiver?.late || waiver?.missing || waiver?.break
+            ? { waivers: waiver }
+            : {}),
         },
       ];
     }),
@@ -133,8 +138,20 @@ export function attendanceLabel(row: {
   raw: string;
   status: Status;
   correction?: Correction;
+  effective?: import("../parse/effectiveDay.js").Decision;
 }) {
   const correction = row.correction;
+  const decision = row.effective;
+  if (decision?.unknownLeave && !decision.conflict)
+    return `Leave: ${decision.leave}, not mapped yet`;
+  if (decision?.conflict)
+    return `${decision.wfmRaw || "Blank"} → Present · leave on file but worked`;
+  if (decision?.halfLeave)
+    return `${row.raw || row.status}${row.status === "Absent" ? ", half-day leave on file" : " · " + decision.halfLeave.toLowerCase()}`;
+  if (correction?.source === "leave")
+    return `${correction.wfmRaw || "Blank"} → ${row.raw} · leave column`;
+  if (!correction && decision?.reason === "Owner status mapping")
+    return `${row.raw} → ${row.status} · status mapping`;
   if (!correction) return row.raw || row.status;
   if (correction.state === "updated") return `${row.raw} · WFM updated`;
   if (correction.state === "explained")
