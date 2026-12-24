@@ -2,6 +2,8 @@
 // owner's team only.
 import { statusLabels } from "../db/statusLabels.js";
 import { statusMapView } from "./statusMap.js";
+import { overridesOf } from "../db/overrides.js";
+import { wfmFacts } from "./wfmFacts.js";
 import { readCallDays } from "./callSource.js";
 import {
   compareCalls,
@@ -156,6 +158,12 @@ export function dashboardData(
     all<NoteRow>("SELECT * FROM private_notes ORDER BY date DESC,id DESC"),
   );
   const dismissals = all<Dismissal>("SELECT * FROM flag_dismissals");
+  // A reminder hides its flag until the date, unless a new fact arrives.
+  const reminders = all<Dismissal>(
+    "SELECT id,facts,reason,created_at AS dismissed_at FROM item_actions WHERE kind='remind' AND until>?",
+    today,
+  );
+  const overrides = overridesOf(db, cycle.from, cycle.to);
   const mtdFor = groupByCode(
     mtdForCycle(db, cycle)
       ? all<MtdRow>(
@@ -218,7 +226,9 @@ export function dashboardData(
       missingDays: missing.length,
       breakCount: current.filter((day) => day.breakExceeded).length,
       breakMinutes: sum(current, "breakMinutes"),
-      absences: current.filter((day) => day.status === "Absent").length,
+      absences: current.filter(
+        (day) => day.status === "Absent" && !day.cleared?.absence,
+      ).length,
       reportedDays: current.length,
     };
 
@@ -311,7 +321,7 @@ export function dashboardData(
       (flag) => !actionable.some((item) => item.kind === flag.kind),
     );
     const flags = [
-      ...openFlags(code, cycle.from, actionable, dismissals),
+      ...openFlags(code, cycle.from, actionable, [...dismissals, ...reminders]),
       ...openFlags(code, cycle.from, explainedFlags, []).map((flag) => ({
         ...flag,
         state: "explained" as const,
@@ -327,7 +337,49 @@ export function dashboardData(
           .join(" · "),
       })),
     ];
+    // Days cleared by the owner whose source values have since changed.
+    for (const row of overrides.values()) {
+      if (row.code !== code) continue;
+      const checked = (
+        [
+          ["late", row.late, "m late"],
+          ["missing", row.missing, "m missing"],
+          ["break", row.brk, "m break"],
+          ["status", row.absence, ""],
+        ] as const
+      ).filter(([, cleared]) => cleared);
+      const now = checked.length ? wfmFacts(db, config, code, row.date) : null;
+      if (!now) continue;
+      const seen = JSON.parse(row.facts) as Partial<typeof now>;
+      const differences = checked
+        .filter(([key]) => seen[key] !== undefined && seen[key] !== now[key])
+        .map(([key, , unit]) => `${seen[key]}${unit} → ${now[key]}${unit}`);
+      if (differences.length)
+        flags.push({
+          id: `${code}|${cycle.from}|changed-${row.date}`,
+          code,
+          kind: "changed-" + row.date,
+          severity: "LATER",
+          reason: "This changed after you cleared it",
+          detail: `${row.date}: ${differences.join(", ")}`,
+          action: "Review",
+          token: differences.join("|"),
+          facts: [row.date],
+        });
+    }
     for (const flag of flags) {
+      flag.parts =
+        flag.kind === "late"
+          ? ["late"]
+          : flag.kind === "missing" || flag.kind === "missing-days"
+            ? ["missing"]
+            : flag.kind === "breaks"
+              ? ["break"]
+              : flag.kind === "absence"
+                ? ["absence"]
+                : flag.kind.startsWith("pattern-")
+                  ? ["late", "missing", "break"]
+                  : [];
       flag.dates = [
         ...new Set(
           flag.facts
@@ -421,7 +473,10 @@ export function dashboardData(
     ...new Set(unknown.map((row) => row.label.toLowerCase())),
   ]) {
     const agent = agents.find((row) => row.active);
-    if (agent)
+    const hidden = [...dismissals, ...reminders].some(
+      (row) => row.id === `status-map|${label}`,
+    );
+    if (agent && !hidden)
       flags.push({
         id: `status-map|${label}`,
         code: agent.code,

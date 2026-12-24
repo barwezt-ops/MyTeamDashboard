@@ -208,9 +208,11 @@ function flatOwner(owner: Rows["owner"]) {
             ? row.coaching_id
             : "label" in row
               ? row.label
-              : "code" in row
-                ? row.code
-                : row.key),
+              : "date" in row && "code" in row
+                ? row.code + "|" + row.date
+                : "code" in row
+                  ? row.code
+                  : row.key),
       value: row,
     })),
   );

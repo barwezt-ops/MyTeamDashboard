@@ -252,6 +252,7 @@ export function teamView(data: DashboardData, previous: DashboardData) {
   ];
   const flagged = rows.filter((row) => row.urgent).length;
   return {
+    today: data.today,
     cycle: { from: cycle.from, to: cycle.to },
     label: cycleLabel(cycle),
     summary: `${plural(rows.filter((row) => row.active).length, "active agent")}. ${

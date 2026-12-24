@@ -14,6 +14,7 @@ export function d2(ctx: RuleContext) {
       row?.status === "Scheduled" &&
       !skip(row, actual) &&
       actual.status === "Absent" &&
+      !actual.cleared?.absence &&
       !actual.effective?.unknownLeave &&
       (actual.correction?.state !== "explained" || !!actual.correction.warning)
       ? [

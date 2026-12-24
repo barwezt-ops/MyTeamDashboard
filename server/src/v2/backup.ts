@@ -76,6 +76,50 @@ export const ownerBackupSchema = z
       )
       .max(1)
       .default([]),
+    // Keys added in V3 are optional: restoring an older file leaves those
+    // records as they are.
+    dayCorrections: z
+      .array(
+        z.strictObject({
+          code: text,
+          date: z.iso.date(),
+          label: text,
+          status: z.enum(statuses),
+        }),
+      )
+      .optional(),
+    dayOverrides: z
+      .array(
+        z.strictObject({
+          code: text,
+          date: z.iso.date(),
+          late: z.number().int(),
+          missing: z.number().int(),
+          brk: z.number().int(),
+          absence: z.number().int(),
+          half: text,
+          shift_start: text,
+          shift_end: text,
+          reason: text,
+          facts: text,
+        }),
+      )
+      .optional(),
+    itemActions: z
+      .array(
+        z.strictObject({
+          id: text,
+          kind: text,
+          facts: arrayJson,
+          until: text,
+          reason: text,
+          created_at: stamp,
+        }),
+      )
+      .optional(),
+    reviewLists: z
+      .array(z.strictObject({ key: text, value: arrayJson }))
+      .optional(),
     attendancePreferences: z
       .array(
         z.strictObject({
@@ -87,7 +131,7 @@ export const ownerBackupSchema = z
         }),
       )
       .max(1)
-      .default([]),
+      .optional(),
     statusLabels: z
       .array(
         z.strictObject({
@@ -95,7 +139,7 @@ export const ownerBackupSchema = z
           status: z.enum(statuses),
         }),
       )
-      .default([]),
+      .optional(),
     ownerDepartures: z
       .array(
         z.strictObject({
@@ -111,12 +155,12 @@ export const ownerBackupSchema = z
           ]),
         }),
       )
-      .default([]),
-    attendanceExclusions: z.array(z.strictObject({ code: text })).default([]),
+      .optional(),
+    attendanceExclusions: z.array(z.strictObject({ code: text })).optional(),
     scheduleReviewDismissals: z
       .array(z.strictObject({ id: z.literal(1), members: stringsJson }))
       .max(1)
-      .default([]),
+      .optional(),
     coachingPreferences: z
       .array(
         z.strictObject({
@@ -220,6 +264,10 @@ export type OwnerBackup = z.infer<typeof ownerBackupSchema>;
 
 // Delete order respects the follow-up foreign key. Insert order is the reverse.
 const tables = [
+  ["day_overrides", "dayOverrides", "code"],
+  ["item_actions", "itemActions", "id"],
+  ["review_lists", "reviewLists", "key"],
+  ["attendance_corrections", "dayCorrections", "code"],
   ["attendance_preferences", "attendancePreferences", "id"],
   ["status_label_mappings", "statusLabels", "label"],
   ["owner_departures", "ownerDepartures", "code"],
@@ -236,6 +284,15 @@ const tables = [
   ["line_history", "lineHistory", "id"],
 ] as const;
 
+// Free-text notes stay on this PC, so these tables are read without them.
+const columns: Partial<Record<string, string>> = {
+  coachings:
+    "id,code,date,type,reasons,evidence,what_happened,what_was_said,next_step,acknowledged,measure,target,created_at",
+  attendance_corrections: "code,date,label,status",
+  day_overrides:
+    "code,date,late,missing,brk,absence,half,shift_start,shift_end,reason,facts",
+};
+
 export function ownerBackup(db: Db): OwnerBackup {
   return ownerBackupSchema.parse(
     Object.fromEntries(
@@ -243,9 +300,7 @@ export function ownerBackup(db: Db): OwnerBackup {
         key,
         db
           .prepare(
-            table === "coachings"
-              ? "SELECT id,code,date,type,reasons,evidence,what_happened,what_was_said,next_step,acknowledged,measure,target,created_at FROM coachings ORDER BY id"
-              : `SELECT * FROM ${table} ORDER BY ${order}`,
+            `SELECT ${columns[table] ?? "*"} FROM ${table} ORDER BY ${order}`,
           )
           .all(),
       ]),
@@ -253,14 +308,33 @@ export function ownerBackup(db: Db): OwnerBackup {
   );
 }
 export function restoreOwner(db: Db, data: OwnerBackup) {
-  for (const [table] of tables) db.prepare(`DELETE FROM ${table}`).run();
+  // Notes are not in the file, so keep the ones already on this PC.
+  const notes = ["attendance_corrections", "day_overrides"].map((table) => ({
+    table,
+    rows: db
+      .prepare(`SELECT code,date,note FROM ${table} WHERE note<>''`)
+      .all() as { code: string; date: string; note: string }[],
+  }));
+  for (const [table, key] of tables)
+    if (data[key]) db.prepare(`DELETE FROM ${table}`).run();
   for (const [table, key] of [...tables].reverse()) {
-    for (const row of data[key]) {
+    for (const row of data[key] ?? []) {
       // Column names come from the strict schema above.
-      const columns = Object.keys(row);
+      const names = Object.keys(row);
+      const values = names.map((c) => "@" + c);
+      if (table === "attendance_corrections") {
+        names.push("note");
+        values.push("''");
+      }
       db.prepare(
-        `INSERT INTO ${table} (${columns.join(",")}) VALUES (${columns.map((c) => "@" + c).join(",")})`,
+        `INSERT INTO ${table} (${names.join(",")}) VALUES (${values.join(",")})`,
       ).run(row);
     }
+  }
+  for (const { table, rows } of notes) {
+    const keep = db.prepare(
+      `UPDATE ${table} SET note=@note WHERE code=@code AND date=@date`,
+    );
+    for (const row of rows) keep.run(row);
   }
 }
