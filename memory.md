@@ -1,11 +1,12 @@
 # memory.md — Team Dashboard
-_Last updated: 2026-12-24 for V3 Part 5 (stacked PRs awaiting owner review)._
+_Last updated: 2026-12-24 for V3 Part 6 (stacked PRs awaiting owner review)._
 
 
 > Public repo: no real names, codes, sheet IDs or env values in this file. Refer to config keys (e.g. `sources.master.sheetId`) and roles ("the owner", "the covered TL", "the STL").
 
 ## 1. Snapshot
 - **V3 Parts 2-6 (2026-12-24):** the owner asked for Parts 2 to 6 to be finished without stopping between them, one branch and stacked PR per part. No merge or deployment is approved. Part 2 is on `feature/v3-owner-control`: gate passed (lint, typecheck, 409 unit tests with one existing skip, build:smoke, all 39 serial browser checks).
+- **V3 Part 6 (2026-12-24):** `feature/v3-comfort`, stacked on Part 5. Gate: lint, typecheck, 426 unit tests (one existing skip), all 43 browser checks (the last two fixed specs rerun on their own). Not merged or deployed; the paste summary and paste check are untested against a live paste.
 - **V3 Part 5 (2026-12-24):** `feature/v3-wfm-followup`, stacked on Part 4. Gate: lint, typecheck, 422 unit tests (one existing skip), build:smoke, all 42 browser checks. The previous release opened a database with the new tables. Not merged or deployed; the finished-cycle tab is untested against a live sheet.
 - **V3 Part 4 (2026-12-24):** `feature/v3-schedule`, stacked on Part 3. Gate: lint, typecheck, 418 unit tests (one existing skip), build:smoke, all 41 browser checks. The previous release opened a database with the new tables. Not merged or deployed.
 - **V3 Part 3 (2026-12-24):** `feature/v3-people`, stacked on Part 2. Gate: lint, typecheck, 414 unit tests (one existing skip), build:smoke, 40 browser checks (39 in the full run; the one using the old inline leaver form was updated and passed on rerun). The previous release opened a database with the new tables. Not merged or deployed.
@@ -39,6 +40,7 @@ _Last updated: 2026-12-24 for V3 Part 5 (stacked PRs awaiting owner review)._
 - **Earlier authorized completion:** merge the attendance follow-up after green CI, deploy via `update.cmd`, run All and report live flags, corrections/waivers and the MTD message. These are dated attendance checkpoints; QA approval and validation are recorded in the 2026-11-28 snapshot above.
 
 ## 2. Features
+- **V3 small things:** "Since your last paste" line on Home; plain paste check in Settings; lateness split and optional ladder; Copy 1:1 summary; quick filters; remembered view (this browser); next 14 days by line on Queues; pattern switches; first name plus initial on screen. New tables: comfort_preferences, sync_changes.
 - **V3 WFM follow-up and closing:** Attendance → WFM follow-up (TL comments and 'Send to WFM'), states Waiting / Said updated, not changed / Answered differently / Refused / Done, Accept WFM's version / Ask again / Dismiss, copy email table and TL comment (templates in Settings); closing card for the first 7 days (setting); flag, coaching and quality cycle switches; missing-day warnings in the freshness line; optional `sources.attendance.paste.finishedTab` in local config. New tables: wfm_requests, wfm_seen, followup_preferences, finished_changes.
 - **V3 schedule:** /schedule editor (weekly or alternating A/B patterns, one-off shift/off/WFH, day-off swap, pasted block with preview); plan order owner change or pattern, attendance row's Scheduled Shift, dated tab, weekly template, with the source shown; 'Probably the wrong shift in WFM' with Fix the shift; notice 14 days before the schedule tab ends and after. New tables: schedule_patterns, schedule_changes, schedule_preferences.
 - **V3 people:** Mark as left (type, last working day, optional local note) with Left tab, checklist (editable in Settings), leaver email table and Bring back; WFM Terminated/Dropped/Resigned asks once and silences flags from that date; pauses; per-cycle coaching excuse shown as 'n excused'; Add agent by hand until the TEAM tab lists the code. New tables: departure_details, departure_checks, agent_pauses, coaching_excused, owner_agents. All copied tables now use the #0b5394 header style.
@@ -109,6 +111,7 @@ _Last updated: 2026-12-24 for V3 Part 5 (stacked PRs awaiting owner review)._
 - Free VM: systemd reads root-only `/etc/team-dashboard.env`, data lives in `/var/lib/team-dashboard`, and Tailscale Serve proxies HTTPS to `127.0.0.1:3000`. The README retains Railway as an optional path.
 
 ## 5. Decisions log (append-only)
+- 2026-12-24 V3 Part 6: "since your last paste" compares the open needs-you items before and after an attendance read (new, gone, facts changed). Remembered views live in browser localStorage, not the database. The 1:1 summary names NCNS/AWOL only, never a leave type, because Sick is health information. Ladder steps count per cycle and never trigger anything.
 - 2026-12-24 V3 Part 5: a TL comment counts as a request only when it names a waiver or exactly one status that differs from what WFM showed when the comment was first read (wfm_seen). Accept WFM's version drops that day's sheet comment from the effective day; app corrections still win. Backups carry wfm_requests without WFM's answer text. A finished-cycle tab never overrides a main Attendance row.
 - 2026-12-24 V3 Part 4: db/plan.ts layers the plan inside scheduleOf so rules and screens agree. A shift's listed end comes from the weekly template's range, else the owner's pattern, else the shift-length setting (ships empty); wrong-shift minutes defaults to 45 as specified. While a wrong shift is undecided, that day's missing time cannot raise an URGENT flag. 'Send to WFM' on that item arrives with Part 5.
 - 2026-12-24 V3 Part 3: owner records beat the TEAM tab. db/people.ts offDays() is the one list of days that raise nothing (after the last working day, before hire, paused, or from a WFM 'left' status not yet answered); dashboardData and runRules both use it. 'No, still here' is remembered per start date in item_actions. The suggested last working day is the day before WFM first showed it, and is editable. Departure notes stay local and out of backups; pause and excuse reasons are included. A hand-added agent writes agents and owner_agents together so Undo removes both; roster sync skips them until the tab lists the code (merged=1).
@@ -266,6 +269,9 @@ _Last updated: 2026-12-24 for V3 Part 5 (stacked PRs awaiting owner review)._
 - **Process notes from reviews:** keep one phase per PR and stop at checkpoints; never push to the fork; memory.md/CLAUDE.md belong in the repo.
 
 ## 9. Changelog (append-only, newest first)
+
+### 2026-12-24 - V3 Part 6: small things
+- The ten comfort items; browser tests updated for short names on screen.
 
 ### 2026-12-24 - V3 Part 5: WFM follow-up and closing the cycle
 - Follow-up list and copy text, closing card, cycle switches, missing-day warnings, finished-cycle tab.
