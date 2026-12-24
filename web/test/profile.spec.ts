@@ -64,12 +64,14 @@ test("agent profile: facts, documents, notes, follow-ups and dismissal", async (
   await expect(page.getByText("No private notes.")).toBeVisible();
 
   const dismiss = page.getByRole("button", {
-    name: "Dismiss: Follow-up due today",
+    name: /^More actions for .*: Follow-up due today$/,
   });
   await dismiss.click();
-  const reason = page.getByRole("dialog", { name: "Dismiss flag" });
-  await reason.getByLabel("Reason").fill("Reviewed in person");
-  await reason.getByRole("button", { name: "Dismiss", exact: true }).click();
+  const actions = page.getByRole("dialog", { name: "Actions" });
+  await actions.getByRole("button", { name: "Hide this" }).click();
+  await actions
+    .getByRole("button", { name: "Proof of work given", exact: true })
+    .click();
   await expect(dismiss).toHaveCount(0);
   await expect(page.getByText("Dismissed flags (1)")).toBeVisible();
 

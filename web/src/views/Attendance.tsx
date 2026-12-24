@@ -1,4 +1,5 @@
 import { Why } from "../v2/Why";
+import { ActionMenu } from "../v2/ActionMenu";
 import {
   lazy,
   Suspense,
@@ -477,6 +478,19 @@ export function Attendance() {
           </p>
           <Details cell={day.cell} />
           <Why code={day.row.code} dates={[day.cell.date]} />
+          <ActionMenu
+            target={{
+              type: "day",
+              code: day.row.code,
+              name: day.row.name,
+              what: shortDate(day.cell.date),
+              dates: [day.cell.date],
+              parts: day.cell.recorded
+                ? ["late", "missing", "break", "absence"]
+                : [],
+            }}
+            today={view.today}
+          />
           {day.cell.recorded && (
             <CorrectStatus
               code={day.row.code}

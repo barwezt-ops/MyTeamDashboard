@@ -1,4 +1,6 @@
 import { Why } from "../v2/Why";
+import { ActionMenu, flagTarget } from "../v2/ActionMenu";
+import { BulkActions } from "../v2/Review";
 import { useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Star } from "lucide-react";
@@ -35,11 +37,20 @@ function Urgent({ view, open }: { view: HomeView; open: () => void }) {
     <UrgentStrip count={codes.length}>
       <span>
         {sentences.join(" · ")}
-        {view.needs
-          .filter((flag) => flag.severity === "URGENT")
-          .map((flag) => (
-            <Why key={flag.id} code={flag.code} dates={flag.dates ?? []} />
-          ))}
+        <span className="urgent-tools">
+          {view.needs
+            .filter((flag) => flag.severity === "URGENT")
+            .map((flag) => (
+              <span key={flag.id} className="urgent-item">
+                <strong>{flag.name}</strong>
+                <Why code={flag.code} dates={flag.dates ?? []} />
+                <ActionMenu
+                  target={flagTarget(flag, flag.name)}
+                  today={view.today}
+                />
+              </span>
+            ))}
+        </span>
       </span>
       <button
         type="button"
@@ -131,6 +142,7 @@ const actionPath = (flag: HomeView["needs"][number]) =>
 function NeedsYou({ view }: { view: HomeView }) {
   const { openAgent } = useShared();
   const navigate = useNavigate();
+  const [ticked, setTicked] = useState<Set<string>>(new Set());
   const urgent = view.needs.filter((flag) => flag.severity === "URGENT");
   const open = view.needs.length + (view.paceSummary ? 1 : 0);
   const pace = view.paceSummary && (
@@ -158,8 +170,20 @@ function NeedsYou({ view }: { view: HomeView }) {
       key={flag.id}
       className={"need" + (flag.severity === "URGENT" ? " is-urgent" : "")}
     >
-      <span aria-hidden="true">
-        <Avatar name={flag.name} code={flag.code} />
+      <span className="need-pick">
+        <input
+          type="checkbox"
+          aria-label={`Select ${flag.name}: ${flag.reason}`}
+          checked={ticked.has(flag.id)}
+          onChange={() => {
+            const next = new Set(ticked);
+            if (!next.delete(flag.id)) next.add(flag.id);
+            setTicked(next);
+          }}
+        />
+        <span aria-hidden="true">
+          <Avatar name={flag.name} code={flag.code} />
+        </span>
       </span>
       <div>
         <div>
@@ -183,6 +207,7 @@ function NeedsYou({ view }: { view: HomeView }) {
       >
         {flag.action}
       </button>
+      <ActionMenu target={flagTarget(flag, flag.name)} today={view.today} />
     </li>
   );
   return (
@@ -196,6 +221,13 @@ function NeedsYou({ view }: { view: HomeView }) {
         </span>
       }
     >
+      <BulkActions
+        targets={view.needs
+          .filter((flag) => ticked.has(flag.id))
+          .map((flag) => flagTarget(flag, flag.name))}
+        today={view.today}
+        done={() => setTicked(new Set())}
+      />
       {open ? (
         <ul className="panel-scroll needs-list" tabIndex={0}>
           {view.needs.slice(0, split).map(row)}
@@ -377,7 +409,20 @@ function Exceptions({ view }: { view: HomeView }) {
                   >
                     {row.status}
                   </span>
-                  <Why code={row.code} dates={[view.reportDay]} />
+                  <span className="day-tools">
+                    <Why code={row.code} dates={[view.reportDay]} />
+                    <ActionMenu
+                      target={{
+                        type: "day",
+                        code: row.code,
+                        name: row.name,
+                        what: shortDate(view.reportDay),
+                        dates: [view.reportDay],
+                        parts: ["late", "missing", "break", "absence"],
+                      }}
+                      today={view.today}
+                    />
+                  </span>
                   {row.waivers.map((label) => (
                     <small className="correction-note" key={label}>
                       {label}

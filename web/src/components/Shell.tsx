@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
   CalendarDays,
+  CheckCircle2,
   ClipboardList,
   Home,
   ListFilter,
@@ -29,6 +30,7 @@ export const navigation = [
   { to: "/quality", label: "Quality", Icon: Star },
   { to: "/queues", label: "Queues", Icon: ListFilter },
   { to: "/reports", label: "Reports", Icon: ClipboardList },
+  { to: "/discrepancies", label: "Review", Icon: CheckCircle2 },
   { to: "/settings", label: "Settings", Icon: Settings },
 ];
 export function ShellHeader({
@@ -101,7 +103,6 @@ export function CommandPalette({
     ...navigation,
     { to: "/styleguide", label: "Styleguide" },
     { to: "/attendance?view=trends", label: "Attendance trends" },
-    { to: "/discrepancies", label: "Review discrepancies" },
     { to: "/coaching?view=log", label: "Log coaching" },
   ].filter((item) => matches(item.label));
   const people =

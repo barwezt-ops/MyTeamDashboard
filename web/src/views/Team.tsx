@@ -1,3 +1,4 @@
+import { ActionMenu } from "../v2/ActionMenu";
 import { callClock } from "../../../server/src/v2/callWording";
 import { useMemo, useState, type FormEvent } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -269,6 +270,9 @@ function Table({ view }: { view: Team }) {
           <DataTable label="Team">
             <thead>
               <tr>
+                <th>
+                  <span className="visually-hidden">Actions</span>
+                </th>
                 {columns.map((column) => (
                   <th
                     key={column.key}
@@ -314,6 +318,19 @@ function Table({ view }: { view: Team }) {
                   className={"clickable" + (row.active ? "" : " inactive")}
                   onClick={() => navigate("/agent/" + row.code)}
                 >
+                  <td>
+                    <ActionMenu
+                      target={{
+                        type: "day",
+                        code: row.code,
+                        name: row.shortName,
+                        what: "this agent",
+                        dates: [],
+                        parts: [],
+                      }}
+                      today={view.today}
+                    />
+                  </td>
                   {columns.map((column) =>
                     column.key === "name" ? (
                       <td key={column.key}>

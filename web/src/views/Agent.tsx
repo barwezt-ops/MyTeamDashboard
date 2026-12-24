@@ -1,4 +1,6 @@
 import { Why } from "../v2/Why";
+import { ActionMenu, flagTarget } from "../v2/ActionMenu";
+import { ruleNames } from "../v2/ruleNames";
 import { Calls } from "../v2/Calls";
 import { MarkCoached, UndoCoaching } from "../v2/coachingOutside";
 import {
@@ -490,14 +492,10 @@ function Details({ view, drawer }: { view: Profile; drawer: boolean }) {
                   <Why code={view.agent.code} dates={flag.dates ?? []} />
                 </div>
                 {flag.state !== "explained" && (
-                  <button
-                    type="button"
-                    className="secondary small"
-                    aria-label={"Dismiss: " + flag.reason}
-                    onClick={() => setDialog({ type: "dismiss", flag })}
-                  >
-                    Dismiss
-                  </button>
+                  <ActionMenu
+                    target={flagTarget(flag, view.agent.shortName)}
+                    today={view.today}
+                  />
                 )}
               </li>
             ))}
@@ -567,7 +565,7 @@ function Details({ view, drawer }: { view: Profile; drawer: boolean }) {
             <thead>
               <tr>
                 <th>Date</th>
-                <th>Rule</th>
+                <th>Type</th>
                 <th>Missing</th>
                 <th>State</th>
                 <th>TL comment</th>
@@ -577,7 +575,7 @@ function Details({ view, drawer }: { view: Profile; drawer: boolean }) {
               {view.discrepancies.map((row) => (
                 <tr key={row.id}>
                   <td className="mono nowrap">{fullDate(row.date)}</td>
-                  <td>{row.ruleId}</td>
+                  <td>{ruleNames[row.ruleId] ?? row.ruleId}</td>
                   <td>
                     {row.missing || "—"}
                     <Why code={view.agent.code} dates={[row.date]} />

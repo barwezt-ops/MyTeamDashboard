@@ -10,7 +10,8 @@ export type Shared = {
   /** Call after saving owner records so every view reloads. */
   changed: () => void;
   openAgent: (code: string) => void;
-  notify: (message: string) => void;
+  /** A batch id adds an Undo button to the notice. */
+  notify: (message: string, batch?: string) => void;
 };
 
 export const SharedContext = createContext<Shared>({
