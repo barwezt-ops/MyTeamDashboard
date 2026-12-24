@@ -81,7 +81,6 @@ export const pasteColumn = (tab: PasteTab, field: string) =>
   field.startsWith("count:")
     ? field.slice(6)
     : ((fields[tab] as Record<string, string>)[field] ?? field);
-const qualified = (tab: PasteTab, range: string) => "'" + tab + "'!" + range;
 
 function mapColumns(tab: PasteTab, headers: Cell[], reportOnly: boolean) {
   const selected = new Map<string, number>();
@@ -149,7 +148,11 @@ export async function readAttendancePasteTabs(
   tabs: PasteTab[],
   reportOnly = false,
   request = fetch,
+  /** The real tab name, when it differs from the layout it follows. */
+  names: Partial<Record<PasteTab, string>> = {},
 ) {
+  const qualified = (tab: PasteTab, range: string) =>
+    "'" + (names[tab] ?? tab).replace(/'/g, "''") + "'!" + range;
   const { accessToken } = await googleAccessToken(dataDir, request);
   async function batch(ranges: string[]) {
     const params = new URLSearchParams({

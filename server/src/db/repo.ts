@@ -12,6 +12,7 @@ import type { Window } from "../parse/schedule.js";
 import type { Db } from "./db.js";
 import { effectiveDay, type RowContext } from "../parse/effectiveDay.js";
 import { plannedOver } from "./plan.js";
+import { acceptedWfm } from "./followup.js";
 import { statusLabels } from "./statusLabels.js";
 import { attendancePreferences } from "../v2/attendancePreferences.js";
 import { minutes } from "../v2/templates.js";
@@ -225,9 +226,13 @@ export function attendanceOf(db: Db, { from, to }: Window, code?: string) {
       : []
     ).map((row) => [row.code + "|" + row.date, row]),
   );
+  const accepted = acceptedWfm(db);
   return rows.map((row) => {
     const key = row.code + "|" + row.date;
-    const correction = corrections.get(key);
+    // Where the owner took WFM's version, the TL comment no longer applies.
+    const took = accepted.has(key);
+    const found = corrections.get(key);
+    const correction = took && found?.source !== "app" ? undefined : found;
     const context = contexts.get(key);
     const mapped = overrides.has(row.raw.trim().toLowerCase())
       ? { ...row, status: map[row.raw.trim().toLowerCase()] }
@@ -250,7 +255,7 @@ export function attendanceOf(db: Db, { from, to }: Window, code?: string) {
         : day;
     if (!context && !correction && !own?.half) return cleared(mapped);
     const fields = details.get(key) ?? {};
-    const comment = comments.get(key);
+    const comment = took ? undefined : comments.get(key);
     return cleared(
       effectiveDay(
         mapped,

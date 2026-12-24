@@ -1,9 +1,11 @@
+import { CycleSelect } from "../v2/parts";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import type { QualityView } from "../../../server/src/v2/quality";
 import { shortDate } from "../../../server/src/v2/templates";
 import { DataTable, Empty, Section } from "../components/ui";
 import { useHead, useView } from "../v2/context";
+import { useSearchParams } from "react-router-dom";
 import { LoadError, Person, Skeleton } from "../v2/parts";
 
 type Row = QualityView["rows"][number];
@@ -43,7 +45,14 @@ const sorts = {
 };
 
 export function Quality() {
-  const result = useView<QualityView>("/v2/quality");
+  const [params, setParams] = useSearchParams();
+  const cycle = params.get("cycle");
+  const result = useView<
+    QualityView & {
+      cycles: { from: string; to: string }[];
+      cycleFrom: string;
+    }
+  >("/v2/quality" + (cycle ? `?cycle=${encodeURIComponent(cycle)}` : ""));
   const view = result.data;
   useHead("Quality", view?.summary);
   const [sort, setSort] = useState<keyof typeof sorts>("Name");
@@ -75,6 +84,13 @@ export function Quality() {
   const most = Math.max(1, ...view.distribution.map((band) => band.count));
   return (
     <>
+      <div className="toolbar">
+        <CycleSelect
+          cycles={view.cycles}
+          value={view.cycleFrom}
+          onChange={(from) => setParams({ cycle: from })}
+        />
+      </div>
       <div className="quality-top">
         <section className="panel quality-team" aria-label="Team average">
           <p className="eyebrow">Team average · {view.cycle}</p>

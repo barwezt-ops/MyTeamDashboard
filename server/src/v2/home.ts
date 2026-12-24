@@ -315,10 +315,14 @@ export function homeView(data: DashboardData) {
         return {
           date,
           label: row?.attendance ? attendanceLabel(row.attendance) : null,
-          status: heatStatus(
-            row?.attendance ?? null,
-            row?.schedule?.status ?? null,
-          ),
+          // A past day with nothing recorded must not look like a day off.
+          status:
+            !row?.attendance && date < today
+              ? null
+              : heatStatus(
+                  row?.attendance ?? null,
+                  row?.schedule?.status ?? null,
+                ),
         };
       });
       return {

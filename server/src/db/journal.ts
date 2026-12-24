@@ -19,6 +19,7 @@ const keys = {
   agents: ["code"],
   schedule_patterns: ["code", "start_date"],
   schedule_changes: ["code", "date"],
+  wfm_requests: ["code", "date"],
 } as const;
 export type JournalTable = keyof typeof keys;
 type Row = Record<string, string | number | null>;

@@ -54,6 +54,14 @@ export function freshness(status: SyncStatus, now = Date.now()) {
     parts.push("Attendance not imported");
     if (attendanceOn) stale = true;
   }
+  const gaps = status.missingDays ?? [];
+  if (gaps.length) {
+    parts.push(
+      ...gaps.slice(-2).map((gap) => gap.text),
+      ...(gaps.length > 2 ? [`and ${gaps.length - 2} more days`] : []),
+    );
+    stale = true;
+  }
   if (status.mtdMissing) {
     parts.push(status.mtdMessage ?? mtdNotPasted);
     stale = true;

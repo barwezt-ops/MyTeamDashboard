@@ -37,6 +37,7 @@ import {
   mtdMessageForCycle,
   pasteDiagnostics,
 } from "../sync/attendancePaste.js";
+import { attendanceGaps } from "../v2/gaps.js";
 import { excluded } from "../parse/status.js";
 import { exportDiscrepancies } from "./export.js";
 import { trendRange } from "./trendRange.js";
@@ -510,6 +511,7 @@ export function createRoutes(db: Db, config: Config, sync: SyncService) {
           .map((agent) => agent.code),
       );
       const result: SyncStatus = {
+        missingDays: attendanceGaps(db, cycle, date),
         phoneRange: db
           .prepare(
             "SELECT MIN(date) AS [from], MAX(date) AS [to] FROM call_days",

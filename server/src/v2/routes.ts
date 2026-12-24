@@ -44,6 +44,8 @@ import { record } from "../db/journal.js";
 import { actionRoutes } from "./actionRoutes.js";
 import { peopleRoutes } from "./peopleRoutes.js";
 import { scheduleRoutes } from "./scheduleRoutes.js";
+import { wfmRoutes } from "./wfmRoutes.js";
+import { closingCard } from "./closing.js";
 import { openItems, unreadComments } from "./actions.js";
 import { reportDay } from "./home.js";
 import { shortName, planSources } from "./templates.js";
@@ -64,6 +66,7 @@ export function v2Routes(db: Db, config: Config, today: () => string) {
   router.use(actionRoutes(db, config, today));
   router.use(peopleRoutes(db, config, today));
   router.use(scheduleRoutes(db, config, today));
+  router.use(wfmRoutes(db, config, today));
   const own = (agent: string) =>
     !!db
       .prepare("SELECT 1 FROM agents WHERE code=? AND owner_group='mine'")
@@ -386,7 +389,10 @@ export function v2Routes(db: Db, config: Config, today: () => string) {
   const current = () => dashboardData(db, config, today());
   router.get(
     "/home",
-    endpoint({}, (_input, _req, res) => res.json(homeView(current()))),
+    endpoint({}, (_input, _req, res) => {
+      const data = current();
+      res.json({ ...homeView(data), closing: closingCard(db, config, data) });
+    }),
   );
   router.get(
     "/counts",
@@ -407,6 +413,24 @@ export function v2Routes(db: Db, config: Config, today: () => string) {
       cycles: recentCycles(today(), data.settings.cycleStartDay, 6),
     };
   };
+  /** Flags of any recent cycle, so nothing disappears when a new one starts. */
+  router.get(
+    "/cycle-flags",
+    endpoint({ query: cycleQuery }, ({ query }, _req, res) => {
+      const { data, cycles } = forCycle(query.cycle);
+      const names = new Map(
+        data.agents.map((agent) => [agent.code, shortName(agent)]),
+      );
+      res.json({
+        cycle: data.cycle.from,
+        cycles,
+        flags: data.flags.map((flag) => ({
+          ...flag,
+          name: names.get(flag.code) ?? "Team",
+        })),
+      });
+    }),
+  );
   router.get(
     "/grid",
     endpoint({ query: cycleQuery }, ({ query }, _req, res) => {
@@ -440,7 +464,10 @@ export function v2Routes(db: Db, config: Config, today: () => string) {
   );
   router.get(
     "/coaching",
-    endpoint({}, (_input, _req, res) => res.json(coachingView(current()))),
+    endpoint({ query: cycleQuery }, ({ query }, _req, res) => {
+      const { data, cycles } = forCycle(query.cycle);
+      res.json({ ...coachingView(data), cycles });
+    }),
   );
   router.get(
     "/coaching/prep/:code",
@@ -455,7 +482,14 @@ export function v2Routes(db: Db, config: Config, today: () => string) {
   );
   router.get(
     "/quality",
-    endpoint({}, (_input, _req, res) => res.json(qualityView(current()))),
+    endpoint({ query: cycleQuery }, ({ query }, _req, res) => {
+      const { data, cycles } = forCycle(query.cycle);
+      res.json({
+        ...qualityView(data),
+        cycles,
+        cycleFrom: data.cycle.from,
+      });
+    }),
   );
   router.get(
     "/queues",

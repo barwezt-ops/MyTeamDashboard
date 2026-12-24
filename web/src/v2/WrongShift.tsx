@@ -46,6 +46,26 @@ export function WrongShift({
       >
         Fix the shift
       </button>
+      <button
+        type="button"
+        className="secondary small"
+        aria-label={`Send ${name}'s shift on ${shortDate(worked.date)} to WFM`}
+        disabled={busy}
+        onClick={() =>
+          void run(
+            "/v2/wfm",
+            {
+              code,
+              date: worked.date,
+              requested: `shift:${worked.start}-${worked.end}`,
+            },
+            "Added to WFM follow-up.",
+          )
+        }
+      >
+        Send to WFM
+      </button>
+      {!open && error && <ErrorNotice>{error}</ErrorNotice>}
       {open && (
         <Modal title="Fix the shift" close={() => setOpen(false)}>
           <form className="record-form" onSubmit={save}>

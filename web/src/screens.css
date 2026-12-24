@@ -1939,3 +1939,18 @@ ol.timeline.panel-body {
   gap: 8px;
   padding: 6px 0;
 }
+
+.need-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+.need.is-past {
+  grid-template-columns: 1fr auto;
+}
+
+.wfm-actions {
+  flex-wrap: nowrap;
+}

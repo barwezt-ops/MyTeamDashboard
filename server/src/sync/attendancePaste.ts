@@ -271,10 +271,84 @@ export async function loadAttendancePaste(
     false,
     request,
   );
-  return {
+  const main = {
     ...prepareAttendancePaste(attendance.rows, mtd.rows, config, agents),
     sourceWarnings: attendance.warnings,
   };
+  if (!source.finishedTab) return main;
+  const [finished] = await readAttendancePasteTabs(
+    source.sheetId,
+    dataDir,
+    ["Attendance"],
+    false,
+    request,
+    { Attendance: source.finishedTab },
+  );
+  return withFinishedTab(main, attendance.rows, finished.rows, config, agents);
+}
+
+const dayKey = (row: PasteRow, order: Config["dateOrder"]) =>
+  codeOf(text(row.code)) + "|" + pasteDate(row.date, order);
+
+/** Adds the finished cycle's rows. The main tab wins on the same agent and date. */
+export function withFinishedTab<T extends Paste>(
+  main: T,
+  mainRows: PasteRow[],
+  finishedRows: PasteRow[],
+  config: Config,
+  agents: Agent[],
+) {
+  const have = new Set(mainRows.map((row) => dayKey(row, config.dateOrder)));
+  const team = new Set(agents.map((agent) => agent.code));
+  const extra = finishedRows.filter(
+    (row) =>
+      !isError(row.code) &&
+      team.has(codeOf(text(row.code))) &&
+      !have.has(dayKey(row, config.dateOrder)),
+  );
+  const none = { ...main, finished: [] as string[] };
+  if (!extra.length) return none;
+  const old = prepareAttendancePaste(extra, [], config, agents);
+  return {
+    ...main,
+    records: [...main.records, ...old.records],
+    details: [...main.details, ...old.details],
+    comments: [...main.comments, ...old.comments],
+    contexts: [...main.contexts, ...old.contexts],
+    warnings: [...main.warnings, ...old.warnings],
+    fingerprint: createHash("sha256")
+      .update(main.fingerprint + old.fingerprint)
+      .digest("hex"),
+    finished: old.records.map((row) => row.code + "|" + row.date),
+  };
+}
+
+/** Which finished-cycle days differ from what was stored at the last read. */
+function finishedChanges(db: Db, paste: Paste & { finished?: string[] }) {
+  const wanted = new Set(paste.finished ?? []);
+  const day = db.prepare(
+    "SELECT raw,missing FROM attendance_days WHERE code=? AND date=?",
+  );
+  const context = db
+    .prepare(
+      "SELECT wfm_comment FROM attendance_row_context WHERE code=? AND date=?",
+    )
+    .pluck();
+  const answers = new Map(
+    paste.contexts.map((row) => [row.code + "|" + row.date, row.wfmComment]),
+  );
+  return paste.records.flatMap((row) => {
+    const key = row.code + "|" + row.date;
+    if (!wanted.has(key)) return [];
+    const before = day.get(row.code, row.date) as
+      { raw: string; missing: string | null } | undefined;
+    const same =
+      before &&
+      before.raw === row.raw &&
+      (before.missing ?? "") === (row.missing ?? "") &&
+      (context.get(row.code, row.date) ?? "") === (answers.get(key) ?? "");
+    return same ? [] : [{ code: row.code, date: row.date }];
+  });
 }
 
 type Paste = ReturnType<typeof prepareAttendancePaste>;
@@ -296,6 +370,11 @@ export function storeAttendancePaste(
     if (teamCodeCount * 2 < (existing?.team_code_count ?? 0))
       throw new Error("Attendance paste looks incomplete");
     const changed = existing?.fingerprint !== paste.fingerprint;
+    const finished = (paste as Paste & { finished?: string[] }).finished;
+    if (finished)
+      db.prepare(
+        "INSERT INTO finished_changes VALUES(1,?) ON CONFLICT(id) DO UPDATE SET value=excluded.value",
+      ).run(JSON.stringify({ at: now, rows: finishedChanges(db, paste) }));
     if (changed) {
       const record = db.prepare(
         "INSERT OR REPLACE INTO attendance_days VALUES (@code,@date,@raw,@status,@missing,@now)",
@@ -316,7 +395,21 @@ export function storeAttendancePaste(
       const comment = db.prepare(
         "INSERT INTO attendance_sheet_comments VALUES (@code,@date,@note,@label,@status,@explained)",
       );
+      // When a TL comment was first read, and what WFM showed then.
+      const seen = db.prepare(
+        "INSERT OR IGNORE INTO wfm_seen VALUES (?,?,?,?)",
+      );
+      const raw = new Map(
+        paste.records.map((row) => [row.code + "|" + row.date, row.raw]),
+      );
       for (const row of paste.comments) {
+        if (row.note)
+          seen.run(
+            row.code,
+            row.date,
+            today,
+            raw.get(row.code + "|" + row.date) ?? "",
+          );
         removeComment.run(row.code, row.date);
         // 0 = unapplied, 1 = explained, 2 = explained because several other labels remain.
         if (row.note)
@@ -368,7 +461,13 @@ export function storeAttendancePaste(
             : mtdNotPasted,
         warnings: paste.warnings,
         sourceWarnings: paste.sourceWarnings,
-        latestCodes: [...new Set(paste.records.map((row) => row.code))],
+        latestCodes: [
+          ...new Set(
+            paste.records
+              .filter((row) => paste.dates.includes(row.date))
+              .map((row) => row.code),
+          ),
+        ],
         latestDate: paste.dates.at(-1),
       }),
     );
