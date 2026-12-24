@@ -27,9 +27,9 @@ export function dayText(
   const plan: [string, string][] = planned
     ? [
         [
-          planned.source === "template"
-            ? "Planned (weekly template)"
-            : "Planned",
+          planned.source === "dated"
+            ? "Planned"
+            : `Planned (${say.planSources[planned.source]})`,
           planned.shiftStart ? say.clockTime(planned.shiftStart)! : planned.raw,
         ],
       ]

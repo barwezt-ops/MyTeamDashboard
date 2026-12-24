@@ -17,6 +17,7 @@ import { Team } from "./views/Team";
 import { Coaching } from "./views/Coaching";
 import { Quality } from "./views/Quality";
 import { Queues } from "./views/Queues";
+import { Schedule } from "./views/Schedule";
 import { Reports } from "./views/Reports";
 import { Toast } from "./components/design";
 import { SharedContext, type PageHead } from "./v2/context";
@@ -232,6 +233,7 @@ function Dashboard({
               <Route path="/coaching" element={<Coaching />} />
               <Route path="/quality" element={<Quality />} />
               <Route path="/queues" element={<Queues />} />
+              <Route path="/schedule" element={<Schedule />} />
               <Route path="/reports" element={<Reports />} />
               <Route
                 path="/settings"

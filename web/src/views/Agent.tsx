@@ -1,5 +1,6 @@
 import { Why } from "../v2/Why";
 import { LeaverAnswer, PersonPanel } from "../v2/People";
+import { WrongShift } from "../v2/WrongShift";
 import { ActionMenu, flagTarget } from "../v2/ActionMenu";
 import { ruleNames } from "../v2/ruleNames";
 import { Calls } from "../v2/Calls";
@@ -493,6 +494,13 @@ function Details({ view, drawer }: { view: Profile; drawer: boolean }) {
                   <small>{flag.detail}</small>
                   <Why code={view.agent.code} dates={flag.dates ?? []} />
                 </div>
+                {flag.worked && (
+                  <WrongShift
+                    code={view.agent.code}
+                    name={view.agent.shortName}
+                    worked={flag.worked}
+                  />
+                )}
                 {flag.kind === "leaver" && (
                   <LeaverAnswer
                     code={view.agent.code}

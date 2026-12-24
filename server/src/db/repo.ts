@@ -11,6 +11,7 @@ import { localDate } from "../parse/normalize.js";
 import type { Window } from "../parse/schedule.js";
 import type { Db } from "./db.js";
 import { effectiveDay, type RowContext } from "../parse/effectiveDay.js";
+import { plannedOver } from "./plan.js";
 import { statusLabels } from "./statusLabels.js";
 import { attendancePreferences } from "../v2/attendancePreferences.js";
 import { minutes } from "../v2/templates.js";
@@ -88,7 +89,30 @@ export function scheduleOf(db: Db, { from, to }: Window, code?: string) {
         return Object.hasOwn(map, label) ? { ...row, status: map[label] } : row;
       })
     : rows;
-  return withOwnerPlan(db, mapped, { from, to }, code);
+  const over = plannedOver(db, { from, to }, code);
+  if (!over.length) return withOwnerPlan(db, mapped, { from, to }, code);
+  const merged = new Map(mapped.map((row) => [row.code + "|" + row.date, row]));
+  for (const row of over) {
+    const key = row.code + "|" + row.date;
+    const before = merged.get(key);
+    // Working from home keeps the hours already planned.
+    merged.set(
+      key,
+      row.raw === "WFH" && !row.shiftStart && before?.shiftStart
+        ? {
+            ...row,
+            shiftStart: before.shiftStart,
+            ...(before.shiftEnd ? { shiftEnd: before.shiftEnd } : {}),
+          }
+        : row,
+    );
+  }
+  return withOwnerPlan(
+    db,
+    [...merged.values()].sort((a, b) => a.date.localeCompare(b.date)),
+    { from, to },
+    code,
+  );
 }
 /** The owner's shifts and planned leave beat the schedule sheet. */
 function withOwnerPlan(
@@ -126,6 +150,8 @@ function withOwnerPlan(
       raw: row.shift_start,
       status: "Scheduled",
       shiftStart: row.shift_start,
+      ...(row.shift_end ? { shiftEnd: row.shift_end } : {}),
+      source: "you",
     });
   for (const row of planned)
     byDay.set(row.code + "|" + row.date, {
@@ -134,6 +160,7 @@ function withOwnerPlan(
       raw: statusLabel(row.label),
       status: row.status,
       shiftStart: null,
+      source: "you",
     });
   return [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date));
 }

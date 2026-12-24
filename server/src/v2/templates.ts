@@ -134,6 +134,24 @@ export function clockTime(time: string | null) {
   return `${hour % 12 || 12}:${String(minute).padStart(2, "0")} ${hour < 12 ? "AM" : "PM"}`;
 }
 
+export const planSources = {
+  you: "your change",
+  pattern: "your pattern",
+  attendance: "WFM attendance row",
+  dated: "schedule tab",
+  template: "weekly template",
+} as const;
+
+export function scheduleNotice(
+  coverage: { until: string; ended: boolean; soon: boolean } | null,
+) {
+  if (coverage?.ended)
+    return `The schedule tab ended ${shortDate(coverage.until)}. Planned shifts now come from your patterns and the weekly template.`;
+  return coverage?.soon
+    ? `The schedule tab only covers up to ${shortDate(coverage.until)}.`
+    : null;
+}
+
 export function weekCaption(exceptions: number, days: number) {
   return exceptions
     ? `${plural(exceptions, "late, missing or absent day")} in the last ${days} days.`

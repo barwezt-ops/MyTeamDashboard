@@ -110,6 +110,18 @@ const thresholds = [
   ["missingWindowDays", "…within the last days", "Window ending yesterday", 1],
   ["breakConsecutive", "Exceeded breaks in a row", "Urgent at or above", 1],
   ["absentDays", "NCNS/AWOL days in a cycle", "Urgent at or above", 1],
+  [
+    "wrongShiftMinutes",
+    "Wrong shift: minutes early at both ends",
+    "Login and logout both this early suggests WFM has the wrong shift",
+    1,
+  ],
+  [
+    "shiftLengthHours",
+    "Shift length in hours",
+    "Used only when the schedule gives no end time",
+    1,
+  ],
   ["qaBelow", "QA cycle average (%)", "Urgent below", 0],
   ["noQaDays", "Days without a QA evaluation", "Urgent at or above", 1],
 ] as const;

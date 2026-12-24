@@ -1908,3 +1908,34 @@ ol.timeline.panel-body {
   gap: 8px;
   padding: 4px 0;
 }
+
+.schedule-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+  gap: 16px;
+}
+.schedule-form > button {
+  justify-self: start;
+}
+.week-editor > div {
+  display: grid;
+  grid-template-columns: 3.5em 1fr 1fr;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 6px;
+}
+.week-editor input {
+  min-width: 0;
+}
+.saved-schedule {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+.saved-schedule li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+}

@@ -203,7 +203,9 @@ export type LineHistory = {
   template: string;
 };
 
-export type PlannedDay = ScheduleDay & { source: "dated" | "template" };
+export type PlannedDay = Omit<ScheduleDay, "source"> & {
+  source: "you" | "pattern" | "attendance" | "dated" | "template";
+};
 
 /**
  * The dated schedule wins. The weekly template from the line history is used
@@ -218,7 +220,7 @@ export function plannedDay(
   config: Config,
 ): PlannedDay | null {
   const actual = dated.find((row) => row.code === code && row.date === date);
-  if (actual?.raw) return { ...actual, source: "dated" };
+  if (actual?.raw) return { ...actual, source: actual.source ?? "dated" };
   const line = lines
     .filter((row) => row.code === code && row.changed_on <= date)
     .at(-1);
@@ -233,7 +235,7 @@ export function plannedDay(
       ...parseStatus(raw, config.statusMap),
       source: "template",
     };
-  return actual ? { ...actual, source: "dated" } : null;
+  return actual ? { ...actual, source: actual.source ?? "dated" } : null;
 }
 
 const qaCodes = (db: Db) =>

@@ -30,6 +30,8 @@ export type Flag = {
   /** Changes whenever the facts do. Sent back when dismissing. */
   token: string;
   action: "Coach" | "Review" | "View" | "Map it";
+  /** What was worked when WFM's shift looks wrong. */
+  worked?: { date: string; start: string; end: string };
   /** Parts of a day that "Not an issue" removes for this flag. */
   parts?: ("late" | "missing" | "break" | "absence")[];
 };
