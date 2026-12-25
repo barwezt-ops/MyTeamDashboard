@@ -40,6 +40,9 @@ import { effectiveDay } from "../parse/effectiveDay.js";
 import { correctionsOf } from "../db/corrections.js";
 import { scheduleOf } from "../db/repo.js";
 import { statusMapView } from "./statusMap.js";
+import { record } from "../db/journal.js";
+import { actionRoutes } from "./actionRoutes.js";
+import { openItems, unreadComments } from "./actions.js";
 import { reportDay } from "./home.js";
 import { shortName } from "./templates.js";
 import { boardView } from "./board.js";
@@ -56,6 +59,7 @@ import { dayFacts, waiverLabels } from "./facts.js";
 
 export function v2Routes(db: Db, config: Config, today: () => string) {
   const router = Router();
+  router.use(actionRoutes(db, config, today));
   const own = (agent: string) =>
     !!db
       .prepare("SELECT 1 FROM agents WHERE code=? AND owner_group='mine'")
@@ -150,9 +154,16 @@ export function v2Routes(db: Db, config: Config, today: () => string) {
       },
       ({ body }, _req, res) => {
         db.transaction(() => {
-          db.prepare(
-            "INSERT INTO status_label_mappings VALUES(?,?) ON CONFLICT(label) DO UPDATE SET status=excluded.status",
-          ).run(labelOf(body.label), body.status);
+          const label = labelOf(body.label);
+          record(db, [
+            {
+              table: "status_label_mappings",
+              key: { label },
+              row: { label, status: body.status },
+              kind: "mapping",
+              reason: `${label} counts as ${body.status}`,
+            },
+          ]);
           refreshAttendanceRules(
             db,
             today(),
@@ -173,14 +184,15 @@ export function v2Routes(db: Db, config: Config, today: () => string) {
       ({ params, body }, _req, res) => {
         if (!own(params.code)) return notFound(res, "Agent");
         db.transaction(() => {
-          if (body.excluded)
-            db.prepare(
-              "INSERT OR IGNORE INTO attendance_exclusions VALUES(?)",
-            ).run(params.code);
-          else
-            db.prepare("DELETE FROM attendance_exclusions WHERE code=?").run(
-              params.code,
-            );
+          record(db, [
+            {
+              table: "attendance_exclusions",
+              key: { code: params.code },
+              row: body.excluded ? { code: params.code } : null,
+              kind: "excluded",
+              code: params.code,
+            },
+          ]);
           refreshAttendanceRules(
             db,
             today(),
@@ -222,9 +234,14 @@ export function v2Routes(db: Db, config: Config, today: () => string) {
             res,
             "The schedule list changed. Refresh and review it again.",
           );
-        db.prepare(
-          "INSERT INTO schedule_review_dismissals VALUES(1,?) ON CONFLICT(id) DO UPDATE SET members=excluded.members",
-        ).run(token);
+        record(db, [
+          {
+            table: "schedule_review_dismissals",
+            key: { id: 1 },
+            row: { id: 1, members: token },
+            kind: "schedule-list",
+          },
+        ]);
         res.sendStatus(204);
       },
     ),
@@ -261,9 +278,21 @@ export function v2Routes(db: Db, config: Config, today: () => string) {
       ({ params, body }, _req, res) => {
         if (!own(params.code)) return notFound(res, "Agent");
         db.transaction(() => {
-          db.prepare(
-            "INSERT INTO owner_departures VALUES(?,?,?) ON CONFLICT(code) DO UPDATE SET last_working_day=excluded.last_working_day,kind=excluded.kind",
-          ).run(params.code, body.lastWorkingDay, body.kind);
+          record(db, [
+            {
+              table: "owner_departures",
+              key: { code: params.code },
+              row: {
+                code: params.code,
+                last_working_day: body.lastWorkingDay,
+                kind: body.kind,
+              },
+              kind: "left",
+              code: params.code,
+              date: body.lastWorkingDay,
+              reason: body.kind,
+            },
+          ]);
           refreshAttendanceRules(
             db,
             today(),
@@ -279,9 +308,15 @@ export function v2Routes(db: Db, config: Config, today: () => string) {
     endpoint({ params: z.strictObject({ code }) }, ({ params }, _req, res) => {
       if (!own(params.code)) return notFound(res, "Agent");
       db.transaction(() => {
-        db.prepare("DELETE FROM owner_departures WHERE code=?").run(
-          params.code,
-        );
+        record(db, [
+          {
+            table: "owner_departures",
+            key: { code: params.code },
+            row: null,
+            kind: "brought-back",
+            code: params.code,
+          },
+        ]);
         refreshAttendanceRules(db, today(), config.sources.attendance.enabled);
       })();
       res.sendStatus(204);
@@ -351,15 +386,22 @@ export function v2Routes(db: Db, config: Config, today: () => string) {
         )
           return refuse(res, "Choose a known status label");
         db.transaction(() => {
-          db.prepare(
-            "INSERT INTO attendance_corrections VALUES (?,?,?,?,?) ON CONFLICT(code,date) DO UPDATE SET label=excluded.label,status=excluded.status,note=excluded.note",
-          ).run(
-            params.code,
-            params.date,
-            label,
-            statusLabels(db, config.statusMap)[label],
-            body.note,
-          );
+          record(db, [
+            {
+              table: "attendance_corrections",
+              key: { code: params.code, date: params.date },
+              row: {
+                code: params.code,
+                date: params.date,
+                label,
+                status: statusLabels(db, config.statusMap)[label],
+                note: body.note,
+              },
+              kind: "correct",
+              code: params.code,
+              date: params.date,
+            },
+          ]);
           refreshAttendanceRules(
             db,
             today(),
@@ -376,9 +418,16 @@ export function v2Routes(db: Db, config: Config, today: () => string) {
       if (!recordedDay(params.code, params.date))
         return notFound(res, "Recorded day in your team");
       db.transaction(() => {
-        db.prepare(
-          "DELETE FROM attendance_corrections WHERE code=? AND date=?",
-        ).run(params.code, params.date);
+        record(db, [
+          {
+            table: "attendance_corrections",
+            key: { code: params.code, date: params.date },
+            row: null,
+            kind: "correction-undone",
+            code: params.code,
+            date: params.date,
+          },
+        ]);
         refreshAttendanceRules(db, today(), config.sources.attendance.enabled);
       })();
       res.sendStatus(204);
@@ -406,7 +455,13 @@ export function v2Routes(db: Db, config: Config, today: () => string) {
   );
   router.get(
     "/counts",
-    endpoint({}, (_input, _req, res) => res.json(counts(current()))),
+    endpoint({}, (_input, _req, res) =>
+      res.json({
+        ...counts(current()),
+        review:
+          openItems(db, today()).length + unreadComments(db, config).length,
+      }),
+    ),
   );
   const cycleQuery = z.strictObject({ cycle: day.optional() });
   /** Data for a chosen cycle, with the list for the cycle switcher. */
@@ -716,14 +771,21 @@ export function v2Routes(db: Db, config: Config, today: () => string) {
             .json({ error: "Flag changed. Refresh before dismissing." });
           return;
         }
-        db.prepare(
-          "INSERT INTO flag_dismissals(id,facts,reason,dismissed_at) VALUES (?,?,?,?) ON CONFLICT(id) DO UPDATE SET facts=excluded.facts,reason=excluded.reason,dismissed_at=excluded.dismissed_at",
-        ).run(
-          flag.id,
-          JSON.stringify(flag.facts),
-          body.reason,
-          new Date().toISOString(),
-        );
+        record(db, [
+          {
+            table: "flag_dismissals",
+            key: { id: flag.id },
+            row: {
+              id: flag.id,
+              facts: JSON.stringify(flag.facts),
+              reason: body.reason,
+              dismissed_at: new Date().toISOString(),
+            },
+            kind: "dismiss",
+            code: flag.code,
+            reason: body.reason,
+          },
+        ]);
         res.sendStatus(204);
       },
     ),

@@ -14,7 +14,14 @@ import { effectiveDay, type RowContext } from "../parse/effectiveDay.js";
 import { statusLabels } from "./statusLabels.js";
 import { attendancePreferences } from "../v2/attendancePreferences.js";
 import { minutes } from "../v2/templates.js";
-import { attendanceLabel, correctionsOf } from "./corrections.js";
+import { overridesOf } from "./overrides.js";
+import {
+  attendanceLabel,
+  correctionsOf,
+  statusLabel,
+  workStatus,
+} from "./corrections.js";
+import { hasTable } from "./tables.js";
 
 const agentFields =
   "code, first_name AS firstName, full_name AS fullName, account, account2, dtl, tl, stl, title, hire_date AS hireDate, last_working_day AS lastWorkingDay, owner_group AS ownerGroup, active";
@@ -75,11 +82,60 @@ export function scheduleOf(db: Db, { from, to }: Window, code?: string) {
     )
     .all(from, to, ...(code ? [code] : [])) as ScheduleDay[];
   const map = statusLabels(db, {});
-  if (!Object.keys(map).length) return rows;
-  return rows.map((row) => {
-    const label = row.raw.trim().toLowerCase();
-    return Object.hasOwn(map, label) ? { ...row, status: map[label] } : row;
-  });
+  const mapped = Object.keys(map).length
+    ? rows.map((row) => {
+        const label = row.raw.trim().toLowerCase();
+        return Object.hasOwn(map, label) ? { ...row, status: map[label] } : row;
+      })
+    : rows;
+  return withOwnerPlan(db, mapped, { from, to }, code);
+}
+/** The owner's shifts and planned leave beat the schedule sheet. */
+function withOwnerPlan(
+  db: Db,
+  rows: ScheduleDay[],
+  { from, to }: Window,
+  code?: string,
+) {
+  const overrides = [...overridesOf(db, from, to).values()].filter(
+    (row) => row.shift_start && (!code || row.code === code),
+  );
+  const leave = (
+    hasTable(db, "attendance_corrections")
+      ? db
+          .prepare(
+            "SELECT code,date,label,status FROM attendance_corrections WHERE date BETWEEN ? AND ?",
+          )
+          .all(from, to)
+      : []
+  ) as {
+    code: string;
+    date: string;
+    label: string;
+    status: ScheduleDay["status"];
+  }[];
+  const planned = leave.filter(
+    (row) => (!code || row.code === code) && !workStatus(row.status),
+  );
+  if (!overrides.length && !planned.length) return rows;
+  const byDay = new Map(rows.map((row) => [row.code + "|" + row.date, row]));
+  for (const row of overrides)
+    byDay.set(row.code + "|" + row.date, {
+      code: row.code,
+      date: row.date,
+      raw: row.shift_start,
+      status: "Scheduled",
+      shiftStart: row.shift_start,
+    });
+  for (const row of planned)
+    byDay.set(row.code + "|" + row.date, {
+      code: row.code,
+      date: row.date,
+      raw: statusLabel(row.label),
+      status: row.status,
+      shiftStart: null,
+    });
+  return [...byDay.values()].sort((a, b) => a.date.localeCompare(b.date));
 }
 export function attendanceOf(db: Db, { from, to }: Window, code?: string) {
   const rows = db
@@ -116,7 +172,9 @@ export function attendanceOf(db: Db, { from, to }: Window, code?: string) {
       ? db.prepare("SELECT label FROM status_label_mappings").pluck().all()
       : []) as string[],
   );
-  if (!contexts.size && !corrections.size && !overrides.size) return rows;
+  const owner = overridesOf(db, from, to);
+  if (!contexts.size && !corrections.size && !overrides.size && !owner.size)
+    return rows;
   const details = new Map(
     (
       db
@@ -147,26 +205,45 @@ export function attendanceOf(db: Db, { from, to }: Window, code?: string) {
     const mapped = overrides.has(row.raw.trim().toLowerCase())
       ? { ...row, status: map[row.raw.trim().toLowerCase()] }
       : row;
-    if (!context && !correction) return mapped;
+    const own = owner.get(key);
+    const cleared = (day: AttendanceDay): AttendanceDay =>
+      own && (own.late || own.missing || own.brk || own.absence)
+        ? {
+            ...day,
+            ...(own.missing ? { missing: null } : {}),
+            cleared: {
+              late: !!own.late,
+              missing: !!own.missing,
+              break: !!own.brk,
+              absence: !!own.absence,
+              reason: own.reason,
+              wfmMissing: row.missing,
+            },
+          }
+        : day;
+    if (!context && !correction && !own?.half) return cleared(mapped);
     const fields = details.get(key) ?? {};
     const comment = comments.get(key);
-    return effectiveDay(
-      mapped,
-      correction?.source !== "app" &&
-        correction?.label &&
-        overrides.has(correction.label)
-        ? { ...correction, status: map[correction.label] }
-        : correction,
-      {
-        ...context,
-        leave: context?.leave ?? "",
-        wfmComment: context?.wfmComment ?? "",
-        login: fields.login,
-        logout: fields.logout,
-        tlComment: comment?.note,
-        statusMapped: overrides.has(row.raw.trim().toLowerCase()),
-      },
-      map,
+    return cleared(
+      effectiveDay(
+        mapped,
+        correction?.source !== "app" &&
+          correction?.label &&
+          overrides.has(correction.label)
+          ? { ...correction, status: map[correction.label] }
+          : correction,
+        {
+          ...context,
+          // The owner's half day stands in for the leave column.
+          leave: own?.half || (context?.leave ?? ""),
+          wfmComment: context?.wfmComment ?? "",
+          login: fields.login,
+          logout: fields.logout,
+          tlComment: comment?.note,
+          statusMapped: overrides.has(row.raw.trim().toLowerCase()),
+        },
+        map,
+      ),
     );
   });
 }
@@ -174,6 +251,7 @@ export function discrepanciesOf(
   db: Db,
   where = "1=1",
   params: (string | number)[] = [],
+  today = localDate("Africa/Cairo"),
 ) {
   const stored = db
     .prepare(
@@ -192,7 +270,21 @@ export function discrepanciesOf(
     .prepare("SELECT members FROM schedule_review_dismissals WHERE id=1")
     .pluck()
     .get();
-  const rows = stored.filter((row) => !missingSchedule.includes(row));
+  const set = new Set(
+    (hasTable(db, "item_actions")
+      ? db
+          .prepare(
+            "SELECT id FROM item_actions WHERE kind<>'remind' OR until>?",
+          )
+          .pluck()
+          .all(today)
+      : []) as string[],
+  );
+  const rows = stored.filter(
+    (row) =>
+      !missingSchedule.includes(row) &&
+      !(row.state === "open" && set.has(row.id)),
+  );
   if (missingSchedule.length && token !== dismissed)
     rows.push({
       ...missingSchedule[0],

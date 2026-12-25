@@ -30,6 +30,8 @@ export type Flag = {
   /** Changes whenever the facts do. Sent back when dismissing. */
   token: string;
   action: "Coach" | "Review" | "View" | "Map it";
+  /** Parts of a day that "Not an issue" removes for this flag. */
+  parts?: ("late" | "missing" | "break" | "absence")[];
 };
 export type Candidate = Omit<Flag, "id" | "code" | "token"> & {
   facts: string[];
@@ -283,11 +285,13 @@ export function openFlags(
 ) {
   return candidates.flatMap(({ facts, ...candidate }) => {
     const id = flagId(code, cycleFrom, candidate.kind);
-    const dismissed = dismissals.find((row) => row.id === id);
-    if (dismissed) {
-      const seen = new Set(JSON.parse(dismissed.facts) as string[]);
-      if (facts.every((fact) => seen.has(fact))) return [];
-    }
+    // Hidden and snoozed flags stay away until they have a new fact.
+    const hidden = dismissals.some((row) => {
+      if (row.id !== id) return false;
+      const seen = new Set(JSON.parse(row.facts) as string[]);
+      return facts.every((fact) => seen.has(fact));
+    });
+    if (hidden) return [];
     return [{ ...candidate, id, code, token: tokenOf(facts), facts }];
   });
 }

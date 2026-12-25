@@ -139,7 +139,10 @@ export function attendanceLabel(row: {
   status: Status;
   correction?: Correction;
   effective?: import("../parse/effectiveDay.js").Decision;
-}) {
+  cleared?: import("./overrides.js").Cleared;
+}): string {
+  if (row.cleared)
+    return `${attendanceLabel({ ...row, cleared: undefined })} · Not an issue`;
   const correction = row.correction;
   const decision = row.effective;
   if (decision?.unknownLeave && !decision.conflict)

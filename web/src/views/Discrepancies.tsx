@@ -4,7 +4,10 @@ import { useState } from "react";
 import { Check, Copy } from "lucide-react";
 import type { DiscrepancyRow, Scope } from "../../../server/src/api/dto";
 import { fullDate } from "../../../server/src/v2/templates";
-import { useView } from "../v2/context";
+import { useHead, useView } from "../v2/context";
+import { ActionMenu, type ActionTarget } from "../v2/ActionMenu";
+import { BulkActions, ClearBefore, UnreadComments } from "../v2/Review";
+import { ruleNames } from "../v2/ruleNames";
 import { api, message, query } from "../api";
 import {
   CardCell,
@@ -12,7 +15,6 @@ import {
   Empty,
   ErrorNotice,
   Loading,
-  PageHeader,
   SearchBox,
   Section,
 } from "../components/ui";
@@ -38,6 +40,20 @@ export function Discrepancies({
   const filters = { scope, from, to, rule, state, q };
   const result = useView<DiscrepancyRow[]>("/discrepancies" + query(filters));
   const visible = result.data ?? [];
+  useHead("Review", "Attendance and schedule items that need a look.");
+  const today = new Intl.DateTimeFormat("en-CA", {
+    timeZone: "Africa/Cairo",
+  }).format(new Date());
+  const target = (row: DiscrepancyRow): ActionTarget => ({
+    type: "discrepancy",
+    id: row.id,
+    code: row.code,
+    name: row.firstName || row.code,
+    what: ruleNames[row.ruleId] ?? row.ruleId,
+    dates: [row.date],
+    parts: [],
+    hideOnly: !!row.members,
+  });
   const checked = visible
     .filter((row) => selected.has(row.id))
     .map((row) => row.id);
@@ -137,10 +153,7 @@ export function Discrepancies({
   }
   return (
     <>
-      <PageHeader
-        title="Discrepancies"
-        description="Review attendance and schedule exceptions."
-      />
+      <UnreadComments />
       <Section
         title="Review queue"
         action={
@@ -153,6 +166,7 @@ export function Discrepancies({
           </button>
         }
       >
+        <ClearBefore />
         <div className="filter-row">
           <SearchBox value={q} onChange={setQ} />
           <label>
@@ -174,14 +188,16 @@ export function Discrepancies({
             />
           </label>
           <label>
-            Rule
+            Type
             <select
               value={rule}
               onChange={(event) => setRule(event.target.value)}
             >
-              <option value="">All rules</option>
+              <option value="">All types</option>
               {[1, 2, 3, 4, 5, 6, 7].map((value) => (
-                <option key={value}>D{value}</option>
+                <option key={value} value={"D" + value}>
+                  {ruleNames["D" + value]}
+                </option>
               ))}
             </select>
           </label>
@@ -223,6 +239,11 @@ export function Discrepancies({
             </button>
           </div>
         )}
+        <BulkActions
+          targets={visible.filter((row) => selected.has(row.id)).map(target)}
+          today={today}
+          done={() => setSelected(new Set())}
+        />
         {visible.length > 0 && (
           <div className="mobile-table-controls">
             <label className="checkbox-label">
@@ -287,7 +308,9 @@ export function Discrepancies({
                     {fullDate(row.date)}
                   </CardCell>
                   <CardCell label="Missing">
-                    <span className="rule-tag">{row.ruleId}</span> {row.missing}
+                    <span className="rule-tag">{ruleNames[row.ruleId]}</span>{" "}
+                    {row.missing}{" "}
+                    <ActionMenu target={target(row)} today={today} />
                     <Why code={row.code} dates={[row.date]} />
                     {row.ruleId === "D1" &&
                       row.missing.startsWith("Not in your paste since") && (

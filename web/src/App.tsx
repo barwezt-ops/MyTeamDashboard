@@ -56,9 +56,29 @@ function Dashboard({
   const closeAgent = useCallback(() => setDrawer(null), []);
   const [head, setHead] = useState<PageHead>({});
   const [revision, setRevision] = useState(0);
-  const [toast, setToast] = useState("");
+  const [toast, setToast] = useState<{ text: string; batch?: string }>({
+    text: "",
+  });
   const changed = useCallback(() => setRevision((value) => value + 1), []);
-  const closeToast = useCallback(() => setToast(""), []);
+  const closeToast = useCallback(() => setToast({ text: "" }), []);
+  const notify = useCallback(
+    (text: string, batch?: string) => setToast({ text, batch }),
+    [],
+  );
+  const batch = toast.batch;
+  const undo = useMemo(
+    () =>
+      batch
+        ? () =>
+            void api("/v2/activity/undo", "POST", { batch })
+              .then(() => {
+                notify("Undone.");
+                changed();
+              })
+              .catch((error) => notify(error.message))
+        : undefined,
+    [batch, changed, notify],
+  );
   // A new successful run or a saved record reloads the open views.
   const synced = status.data
     ? Object.values(status.data.jobs)
@@ -77,11 +97,15 @@ function Dashboard({
       version,
       changed,
       openAgent,
-      notify: setToast,
+      notify,
     }),
-    [version, changed, openAgent],
+    [version, changed, openAgent, notify],
   );
-  const badges = useApi<{ urgent: number; coachingDue: number }>("/v2/counts");
+  const badges = useApi<{
+    urgent: number;
+    coachingDue: number;
+    review: number;
+  }>("/v2/counts");
   const reloadBadges = badges.reload;
   useEffect(() => {
     if (version) reloadBadges();
@@ -89,6 +113,7 @@ function Dashboard({
   const badge: Record<string, number | undefined> = {
     Home: badges.data?.urgent,
     Coaching: badges.data?.coachingDue,
+    Review: badges.data?.review,
   };
   useEffect(() => {
     const timer = window.setInterval(
@@ -128,7 +153,7 @@ function Dashboard({
                   title={label}
                   aria-label={
                     badge[label]
-                      ? `${label}, ${badge[label]} ${label === "Home" ? "urgent" : "coachings due"}`
+                      ? `${label}, ${badge[label]} ${label === "Home" ? "urgent" : label === "Review" ? "open" : "coachings due"}`
                       : label
                   }
                 >
@@ -230,7 +255,11 @@ function Dashboard({
           />
         )}
         {drawer && <Agent key={drawer} code={drawer} close={closeAgent} />}
-        {toast && <Toast close={closeToast}>{toast}</Toast>}
+        {toast.text && (
+          <Toast close={closeToast} undo={undo}>
+            {toast.text}
+          </Toast>
+        )}
       </div>
     </SharedContext.Provider>
   );

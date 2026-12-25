@@ -36,3 +36,19 @@ export function commentStatus(
     ...(found.size > 1 ? { ambiguous: true } : {}),
   };
 }
+
+/** Every distinct status label a comment names, for the owner to choose from. */
+export function commentLabels(note: string, map: Record<string, Status>) {
+  let remaining = labelOf(note);
+  return Object.keys(map)
+    .sort((a, b) => b.length - a.length)
+    .filter((label) => {
+      const match = new RegExp(
+        `(?<![\\p{L}\\p{N}])${label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`,
+        "gu",
+      );
+      if (!match.test(remaining)) return false;
+      remaining = remaining.replace(match, " ");
+      return true;
+    });
+}

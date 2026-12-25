@@ -260,17 +260,25 @@ export function Modal({
 export function Toast({
   children,
   close,
+  undo,
 }: {
   children: ReactNode;
   close: () => void;
+  undo?: () => void;
 }) {
   useEffect(() => {
-    const timer = window.setTimeout(close, 5000);
+    // Long enough to reach Undo when there is one.
+    const timer = window.setTimeout(close, undo ? 10000 : 5000);
     return () => window.clearTimeout(timer);
-  }, [close]);
+  }, [close, undo]);
   return (
     <div className="toast" role="status">
       {children}
+      {undo && (
+        <button type="button" className="secondary small" onClick={undo}>
+          Undo
+        </button>
+      )}
       <button
         className="icon-button"
         onClick={close}

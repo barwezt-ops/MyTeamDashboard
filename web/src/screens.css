@@ -1825,3 +1825,69 @@ ol.timeline.panel-body {
   overflow-wrap: anywhere;
   min-width: 0;
 }
+
+.action-more {
+  background: transparent;
+  color: inherit;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  min-width: 36px;
+  min-height: 32px;
+  font-weight: 700;
+}
+.action-list,
+.action-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: end;
+}
+.action-checks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 12px;
+}
+.bulk-actions {
+  flex-wrap: wrap;
+}
+.unread-list {
+  list-style: none;
+  display: grid;
+  gap: 16px;
+}
+.unread-list li {
+  display: grid;
+  gap: 6px;
+}
+.urgent-strip .action-more {
+  color: inherit;
+}
+.urgent-tools {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  margin-top: 6px;
+}
+.urgent-item,
+.day-tools {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.why {
+  display: inline-block;
+  vertical-align: middle;
+}
+.day-tools {
+  margin-left: 8px;
+}
+.need .need-pick {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+}

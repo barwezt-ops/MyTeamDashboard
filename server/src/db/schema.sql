@@ -156,3 +156,20 @@ CREATE TABLE IF NOT EXISTS attendance_preferences (id INTEGER PRIMARY KEY CHECK(
 CREATE TABLE IF NOT EXISTS attendance_exclusions (code TEXT PRIMARY KEY);
 CREATE TABLE IF NOT EXISTS owner_departures (code TEXT PRIMARY KEY, last_working_day TEXT NOT NULL, kind TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS schedule_review_dismissals (id INTEGER PRIMARY KEY CHECK(id=1), members TEXT NOT NULL);
+-- Owner overrides of a day. Notes stay local; backups omit them.
+CREATE TABLE IF NOT EXISTS day_overrides (
+ code TEXT NOT NULL, date TEXT NOT NULL, late INTEGER NOT NULL DEFAULT 0, missing INTEGER NOT NULL DEFAULT 0,
+ brk INTEGER NOT NULL DEFAULT 0, absence INTEGER NOT NULL DEFAULT 0, half TEXT NOT NULL DEFAULT '',
+ shift_start TEXT NOT NULL DEFAULT '', shift_end TEXT NOT NULL DEFAULT '', reason TEXT NOT NULL DEFAULT '',
+ note TEXT NOT NULL DEFAULT '', facts TEXT NOT NULL DEFAULT '{}', PRIMARY KEY(code,date)
+);
+CREATE TABLE IF NOT EXISTS item_actions (
+ id TEXT PRIMARY KEY, kind TEXT NOT NULL, facts TEXT NOT NULL DEFAULT '[]', until TEXT NOT NULL DEFAULT '',
+ reason TEXT NOT NULL DEFAULT '', created_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS review_lists (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS activity_log (
+ id INTEGER PRIMARY KEY AUTOINCREMENT, batch TEXT NOT NULL, at TEXT NOT NULL, kind TEXT NOT NULL,
+ code TEXT NOT NULL DEFAULT '', date TEXT NOT NULL DEFAULT '', reason TEXT NOT NULL DEFAULT '',
+ table_name TEXT NOT NULL, row_key TEXT NOT NULL, before TEXT, after TEXT, undone_at TEXT
+);

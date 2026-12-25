@@ -133,7 +133,12 @@ export function createRoutes(db: Db, config: Config, sync: SyncService) {
       where.push("d.date<=?");
       values.push(query.to);
     }
-    const rows = discrepanciesOf(db, where.join(" AND ") || "1=1", values);
+    const rows = discrepanciesOf(
+      db,
+      where.join(" AND ") || "1=1",
+      values,
+      sync.today(),
+    );
     const ids = query.ids ? new Set(query.ids) : null;
     const q = query.q?.toLowerCase();
     return rows.filter(

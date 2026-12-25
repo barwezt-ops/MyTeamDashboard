@@ -65,6 +65,7 @@ export interface AttendanceDay {
   missing: string | null;
   correction?: import("../db/corrections.js").Correction;
   effective?: import("../parse/effectiveDay.js").Decision;
+  cleared?: import("../db/overrides.js").Cleared;
 }
 export interface Discrepancy {
   id: string;

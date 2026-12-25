@@ -26,6 +26,7 @@ import { useHead } from "../v2/context";
 import { OwnerSettings } from "./OwnerSettings";
 import { AttendanceExclusions, Departures } from "../v2/AttendanceReview";
 import { StatusMap } from "./StatusMap";
+import { ActivityLog, ReasonSettings } from "../v2/Review";
 
 function result(run: SyncRun | null | undefined) {
   if (run?.ok === true)
@@ -336,6 +337,8 @@ export function Settings({
       <StatusMap />
       <AttendanceExclusions />
       <Departures />
+      <ReasonSettings />
+      <ActivityLog />
       <Section title="Source configuration">
         <details className="panel-body">
           <summary>View configuration</summary>
