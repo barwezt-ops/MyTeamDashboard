@@ -79,7 +79,11 @@ export function Quality() {
       </Section>
     );
   const rows = [...view.rows].sort(
-    (a, b) => sorts[sort](a, b) || a.name.localeCompare(b.name),
+    (a, b) =>
+      // Agents with nothing scored sit under the ones with scores.
+      Number(!a.recent.length) - Number(!b.recent.length) ||
+      sorts[sort](a, b) ||
+      a.name.localeCompare(b.name),
   );
   const most = Math.max(1, ...view.distribution.map((band) => band.count));
   return (
@@ -99,7 +103,7 @@ export function Quality() {
             {view.noQaDays === null
               ? "“No evaluation in N days” is not set."
               : `Marked after ${view.noQaDays} days without an evaluation.`}{" "}
-            <Link to="/settings">Settings →</Link>
+            <Link to="/settings#thresholds">Settings →</Link>
           </small>
         </section>
         <Section title="Distribution" className="quality-distribution">
@@ -118,20 +122,22 @@ export function Quality() {
           </ul>
         </Section>
       </div>
-      <div className="toolbar">
-        <label>
-          <span>Sort by</span>
-          <select
-            value={sort}
-            onChange={(e) => setSort(e.target.value as keyof typeof sorts)}
-          >
-            {Object.keys(sorts).map((name) => (
-              <option key={name}>{name}</option>
-            ))}
-          </select>
-        </label>
-      </div>
-      <Section title="Agents">
+      <Section
+        title="Agents"
+        action={
+          <label className="inline-field">
+            <span>Sort by</span>
+            <select
+              value={sort}
+              onChange={(e) => setSort(e.target.value as keyof typeof sorts)}
+            >
+              {Object.keys(sorts).map((name) => (
+                <option key={name}>{name}</option>
+              ))}
+            </select>
+          </label>
+        }
+      >
         {rows.length ? (
           <DataTable label="Quality by agent">
             <thead>

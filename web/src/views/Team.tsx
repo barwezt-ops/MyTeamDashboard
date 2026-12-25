@@ -1,6 +1,6 @@
 import { ActionMenu } from "../v2/ActionMenu";
 import { callClock } from "../../../server/src/v2/callWording";
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState, type FormEvent, type ReactNode } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import type { Column, TeamView } from "../../../server/src/v2/team";
 import type { V2Settings } from "../../../server/src/v2/settings";
@@ -12,6 +12,7 @@ import {
 } from "../../../server/src/v2/templates";
 import { api, message } from "../api";
 import { Avatar, SegmentedControl, Severity } from "../components/design";
+import { Popover } from "../components/Popover";
 import { DataTable, Empty, ErrorNotice, Section } from "../components/ui";
 import { useHead, useShared, useView } from "../v2/context";
 import { AddAgent } from "../v2/People";
@@ -68,7 +69,15 @@ const initial = (view: Team): Omit<Saved, "name"> => ({
   compact: false,
 });
 
-function Table({ view, left }: { view: Team; left: boolean }) {
+function Table({
+  view,
+  left,
+  lead,
+}: {
+  view: Team;
+  left: boolean;
+  lead: ReactNode;
+}) {
   const navigate = useNavigate();
   const { changed, notify } = useShared();
   const [settings, setSettings] = useRemembered("team", initial(view));
@@ -99,6 +108,8 @@ function Table({ view, left }: { view: Team; left: boolean }) {
             .includes(wanted),
       )
       .sort((a, b) => {
+        // People who are not active stay under the team.
+        if (a.active !== b.active) return a.active ? -1 : 1;
         const left = a.values[settings.sort];
         const right = b.values[settings.sort];
         // Missing values stay at the end in both directions.
@@ -145,6 +156,7 @@ function Table({ view, left }: { view: Team; left: boolean }) {
   return (
     <>
       <div className="toolbar">
+        {lead}
         <label>
           <span>Search</span>
           <input
@@ -175,15 +187,59 @@ function Table({ view, left }: { view: Team; left: boolean }) {
           Flagged only
         </label>
         <span className="toolbar-end">
-          <SegmentedControl
-            label="Row density"
-            value={settings.compact ? "Compact" : "Comfortable"}
-            options={["Comfortable", "Compact"]}
-            onChange={(value) => update({ compact: value === "Compact" })}
-          />
-          <details className="menu">
-            <summary className="secondary small">Columns</summary>
-            <fieldset>
+          <Popover label="View options" button="View">
+            <div className="menu-fields">
+              <SegmentedControl
+                label="Row density"
+                value={settings.compact ? "Compact" : "Comfortable"}
+                options={["Comfortable", "Compact"]}
+                onChange={(value) => update({ compact: value === "Compact" })}
+              />
+              <label>
+                <span>Saved view</span>
+                <select
+                  value={selected}
+                  onChange={(e) => apply(e.target.value)}
+                >
+                  <option value="">Default</option>
+                  {view.views.map((item) => (
+                    <option key={item.name}>{item.name}</option>
+                  ))}
+                </select>
+              </label>
+              {selected && (
+                <button
+                  type="button"
+                  className="secondary small"
+                  onClick={() =>
+                    void saveViews(
+                      view.views.filter((item) => item.name !== selected),
+                      `View "${selected}" removed.`,
+                    ).then(() => apply(""))
+                  }
+                >
+                  Remove view
+                </button>
+              )}
+              <form className="menu-fields" onSubmit={save}>
+                <label>
+                  <span>Save as</span>
+                  <input
+                    value={name}
+                    maxLength={40}
+                    required
+                    placeholder="View name"
+                    onChange={(e) => setName(e.target.value)}
+                  />
+                </label>
+                <button className="secondary small" disabled={!name.trim()}>
+                  Save view
+                </button>
+              </form>
+            </div>
+          </Popover>
+          <Popover label="Columns" button="Columns">
+            <fieldset className="column-list">
               <legend className="visually-hidden">Columns to show</legend>
               {view.columns.slice(1).map((column) => (
                 <label className="check" key={column.key}>
@@ -202,7 +258,7 @@ function Table({ view, left }: { view: Team; left: boolean }) {
                 </label>
               ))}
             </fieldset>
-          </details>
+          </Popover>
           <button
             type="button"
             className="secondary small"
@@ -229,49 +285,15 @@ function Table({ view, left }: { view: Team; left: boolean }) {
           >
             Export CSV
           </button>
+          <AddAgent lines={view.lines} />
         </span>
       </div>
-      <div className="toolbar saved-views">
-        <label>
-          <span>Saved view</span>
-          <select value={selected} onChange={(e) => apply(e.target.value)}>
-            <option value="">Default</option>
-            {view.views.map((item) => (
-              <option key={item.name}>{item.name}</option>
-            ))}
-          </select>
-        </label>
-        {selected && (
-          <button
-            type="button"
-            className="secondary small"
-            onClick={() =>
-              void saveViews(
-                view.views.filter((item) => item.name !== selected),
-                `View "${selected}" removed.`,
-              ).then(() => apply(""))
-            }
-          >
-            Remove view
-          </button>
-        )}
-        <form onSubmit={save}>
-          <label>
-            <span>Save as</span>
-            <input
-              value={name}
-              maxLength={40}
-              required
-              placeholder="View name"
-              onChange={(e) => setName(e.target.value)}
-            />
-          </label>
-          <button className="secondary small" disabled={!name.trim()}>
-            Save view
-          </button>
-        </form>
+      <div className="quick-row">
+        <QuickFilters value={quick} change={setQuick} />
+        <Link className="panel-link" to="/reports#roster-changes">
+          Roster changes →
+        </Link>
       </div>
-      <QuickFilters value={quick} change={setQuick} />
       {error && <ErrorNotice>{error}</ErrorNotice>}
       <Section
         title={left ? "Left" : view.label}
@@ -281,9 +303,6 @@ function Table({ view, left }: { view: Team; left: boolean }) {
           <DataTable label="Team">
             <thead>
               <tr>
-                <th>
-                  <span className="visually-hidden">Actions</span>
-                </th>
                 {columns.map((column) => (
                   <th
                     key={column.key}
@@ -320,6 +339,9 @@ function Table({ view, left }: { view: Team; left: boolean }) {
                     </button>
                   </th>
                 ))}
+                <th>
+                  <span className="visually-hidden">Actions</span>
+                </th>
               </tr>
             </thead>
             <tbody className={settings.compact ? "compact" : ""}>
@@ -329,19 +351,6 @@ function Table({ view, left }: { view: Team; left: boolean }) {
                   className={"clickable" + (row.active ? "" : " inactive")}
                   onClick={() => navigate("/agent/" + row.code)}
                 >
-                  <td>
-                    <ActionMenu
-                      target={{
-                        type: "day",
-                        code: row.code,
-                        name: row.shortName,
-                        what: "this agent",
-                        dates: [],
-                        parts: [],
-                      }}
-                      today={view.today}
-                    />
-                  </td>
                   {columns.map((column) =>
                     column.key === "name" ? (
                       <td key={column.key}>
@@ -375,7 +384,10 @@ function Table({ view, left }: { view: Team; left: boolean }) {
                             ? row.departmentTooltip
                             : undefined
                         }
-                        className={column.kind === "text" ? "" : "numeric mono"}
+                        className={
+                          (column.kind === "text" ? "" : "numeric mono") +
+                          (row.values[column.key] ? "" : " quiet")
+                        }
                       >
                         {column.key === "callVerdict" &&
                         row.values[column.key] ? (
@@ -398,6 +410,19 @@ function Table({ view, left }: { view: Team; left: boolean }) {
                       </td>
                     ),
                   )}
+                  <td>
+                    <ActionMenu
+                      target={{
+                        type: "day",
+                        code: row.code,
+                        name: row.shortName,
+                        what: "this agent",
+                        dates: [],
+                        parts: [],
+                      }}
+                      today={view.today}
+                    />
+                  </td>
                 </tr>
               ))}
             </tbody>
@@ -430,37 +455,34 @@ export function Team() {
       <Skeleton className="screen-size" label="team table" />
     );
   return (
-    <>
-      <div className="toolbar">
-        <CycleSelect
-          cycles={view.cycles}
-          value={view.cycle.from}
-          onChange={(from) => {
-            keepCycle(from === view.cycles[0].from ? "" : from);
-            setParams({ cycle: from });
-          }}
-        />
-        <SegmentedControl
-          label="Team list"
-          value={left ? "Left" : "Team"}
-          options={["Team", "Left"]}
-          onChange={(value) =>
-            setParams((old) => {
-              const next = new URLSearchParams(old);
-              if (value === "Left") next.set("tab", "left");
-              else next.delete("tab");
-              return next;
-            })
-          }
-        />
-        <span className="toolbar-end">
-          <AddAgent lines={view.lines} />
-          <Link className="panel-link" to="/reports#roster-changes">
-            Roster changes →
-          </Link>
-        </span>
-      </div>
-      <Table view={view} left={left} />
-    </>
+    <Table
+      view={view}
+      left={left}
+      lead={
+        <>
+          <SegmentedControl
+            label="Team list"
+            value={left ? "Left" : "Team"}
+            options={["Team", "Left"]}
+            onChange={(value) =>
+              setParams((old) => {
+                const next = new URLSearchParams(old);
+                if (value === "Left") next.set("tab", "left");
+                else next.delete("tab");
+                return next;
+              })
+            }
+          />
+          <CycleSelect
+            cycles={view.cycles}
+            value={view.cycle.from}
+            onChange={(from) => {
+              keepCycle(from === view.cycles[0].from ? "" : from);
+              setParams({ cycle: from });
+            }}
+          />
+        </>
+      }
+    />
   );
 }

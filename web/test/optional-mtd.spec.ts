@@ -37,7 +37,10 @@ for (const message of [
         });
       });
       await page.goto("/settings");
-      await expect(page.locator(".freshness")).toContainText(message);
+      const pill = page.getByRole("button", { name: /^Data freshness/ });
+      await pill.click();
+      await expect(page.locator(".freshness-list")).toContainText(message);
+      await pill.click();
       await expect(page.locator("main")).toContainText(message);
       const warnings = page.getByRole("table", {
         name: "Attendance cell warnings",

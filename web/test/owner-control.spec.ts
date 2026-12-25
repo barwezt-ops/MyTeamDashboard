@@ -12,6 +12,8 @@ test("act from Needs you with undo, edit days with a preview, and read the activ
     has: page.getByRole("button", { name: /^More actions for/ }),
   });
   await expect(needs.first()).toBeVisible();
+  const all = page.getByRole("button", { name: /^Show all \d+ for/ });
+  if (await all.count()) await all.click();
   const before = await needs.count();
   expect(before).toBeGreaterThan(1);
   await needs

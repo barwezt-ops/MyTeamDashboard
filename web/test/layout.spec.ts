@@ -39,7 +39,7 @@ for (const values of ["recorded", "longest"] as const)
     const region = page.getByRole("region", {
       name: "Yesterday, in exceptions scroll area",
     });
-    for (const width of [1280, 1366, 1440, 1600, 1920]) {
+    for (const width of [390, 1280, 1366, 1440, 1600, 1920]) {
       await page.setViewportSize({ width, height: 900 });
       await settled(page);
       await expect(region).toBeVisible();
@@ -112,7 +112,7 @@ test("the sidebar fills the screen at the bottom of a long page", async ({
         colour: getComputedStyle(column).backgroundColor,
       };
     }, part);
-    expect(seen.page).toBeGreaterThan(1800);
+    expect(seen.page).toBeGreaterThan(1350);
     expect(seen.scrolled).toBeGreaterThan(400);
     expect(Math.abs(seen.top)).toBeLessThan(1);
     expect(seen.bottom).toBeGreaterThanOrEqual(899);

@@ -51,7 +51,7 @@ test("390 px layouts, keyboard controls, and recovery from a failed load", async
   await expect(
     drawer.getByRole("button", { name: "Close agent profile" }),
   ).toBeFocused();
-  await expect(drawer.getByRole("heading", { name: "Riley" })).toBeVisible();
+  await expect(drawer.getByRole("heading", { name: "Riley S." })).toBeVisible();
   await expectAccessible(page);
   await page.keyboard.press("Tab");
   expect(
@@ -62,6 +62,12 @@ test("390 px layouts, keyboard controls, and recovery from a failed load", async
   await expect(agent).toBeFocused();
 
   await agent.press("Enter");
+  // Escape closes the menu and leaves the profile open.
+  await drawer.getByRole("button", { name: /^More for/ }).press("Enter");
+  await page.keyboard.press("Escape");
+  await expect(drawer.getByRole("button", { name: "Add note" })).toHaveCount(0);
+  await expect(drawer).toBeVisible();
+  await drawer.getByRole("button", { name: /^More for/ }).press("Enter");
   await drawer.getByRole("button", { name: "Add note" }).press("Enter");
   const note = page.getByRole("dialog", { name: "Add private note" });
   await expect(note.getByLabel("Date", { exact: true })).toBeFocused();
@@ -72,7 +78,7 @@ test("390 px layouts, keyboard controls, and recovery from a failed load", async
   await expect(drawer.getByText("Synthetic phone layout note")).toBeVisible();
   await drawer.getByRole("link", { name: "Full profile" }).press("Enter");
   await expect(
-    page.getByRole("heading", { name: "Riley", exact: true }),
+    page.getByRole("heading", { name: "Riley S.", exact: true }),
   ).toBeVisible();
   await screenshot("agent");
 

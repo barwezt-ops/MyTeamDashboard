@@ -116,7 +116,6 @@ function Email({ email }: { email: ReportsData["email"] }) {
   return (
     <Section
       title="Attendance email"
-      number="02"
       action={
         <Actions
           name="email table"
@@ -209,7 +208,7 @@ function MprActions({ code, cycle }: { code: string; cycle: string }) {
 function Mpr({ data }: { data: ReportsData }) {
   const [code, setCode] = useState("");
   return (
-    <Section title="MPR prep" number="04">
+    <Section title="MPR prep">
       <div className="panel-body">
         <div className="toolbar">
           <label>
@@ -277,7 +276,6 @@ export function Reports() {
       </div>
       <Section
         title="End of day and client attendance"
-        number="01"
         action={
           <Actions
             name="report"
@@ -340,7 +338,6 @@ export function Reports() {
       <Email email={view.email} />
       <Section
         title="Cycle summary"
-        number="03"
         action={
           <Actions
             name="summary"
@@ -372,7 +369,6 @@ export function Reports() {
       <div id="roster-changes" />
       <Section
         title="Roster changes"
-        number="05"
         action={
           <Actions
             name="roster changes"

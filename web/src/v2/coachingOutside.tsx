@@ -31,7 +31,7 @@ export function MarkCoached({
     </>
   );
 }
-function MarkDialog({
+export function MarkDialog({
   code,
   today,
   close,

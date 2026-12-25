@@ -2,8 +2,10 @@ import { departmentLabel } from "../../../server/src/v2/departments";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
+  CalendarClock,
   CalendarDays,
   CheckCircle2,
+  ChevronDown,
   ClipboardList,
   Home,
   ListFilter,
@@ -17,6 +19,7 @@ import type { Agent, SyncStatus } from "../../../server/src/api/dto";
 import { useApi } from "../api";
 import { cairoHeader, freshness } from "../design";
 import { Empty, ErrorNotice, Loading } from "./ui";
+import { Popover } from "./Popover";
 import { Eyebrow, Modal, Summary } from "./design";
 import { useShared, type PageHead } from "../v2/context";
 import { copyEod } from "../v2/eod";
@@ -26,13 +29,58 @@ export const navigation = [
   { to: "/", label: "Home", Icon: Home },
   { to: "/attendance", label: "Attendance", Icon: CalendarDays },
   { to: "/team", label: "Team", Icon: UsersRound },
+  { to: "/discrepancies", label: "Review", Icon: CheckCircle2 },
   { to: "/coaching", label: "Coaching", Icon: MessageSquare },
   { to: "/quality", label: "Quality", Icon: Star },
   { to: "/queues", label: "Queues", Icon: ListFilter },
+  { to: "/schedule", label: "Schedule", Icon: CalendarClock },
   { to: "/reports", label: "Reports", Icon: ClipboardList },
-  { to: "/discrepancies", label: "Review", Icon: CheckCircle2 },
   { to: "/settings", label: "Settings", Icon: Settings },
 ];
+/** Always on the phone bar. The rest open from More. */
+export const phoneBar = ["Home", "Attendance", "Team", "Coaching"];
+
+function Freshness({
+  status,
+  now,
+}: {
+  status: ReturnType<typeof useApi<SyncStatus>>;
+  now: number;
+}) {
+  if (status.error || !status.data)
+    return (
+      <Link
+        to="/settings#sources"
+        className={`freshness ${status.error ? "bad" : "waiting"}`}
+      >
+        <i aria-hidden="true" />
+        {status.error ? "Sync status unavailable" : "Checking sources…"}
+      </Link>
+    );
+  const fresh = freshness(status.data, now);
+  return (
+    <Popover
+      label={`Data freshness: ${fresh.headline}`}
+      className={`freshness ${fresh.tone}`}
+      button={
+        <>
+          <i aria-hidden="true" />
+          {fresh.headline}
+          <ChevronDown size={13} aria-hidden="true" />
+        </>
+      }
+    >
+      <ul className="freshness-list">
+        {fresh.parts.map((part) => (
+          <li key={part}>{part}</li>
+        ))}
+      </ul>
+      <Link className="panel-link" to="/settings#sources">
+        Sync and sources →
+      </Link>
+    </Popover>
+  );
+}
 export function ShellHeader({
   firstName,
   cycleStartDay,
@@ -54,33 +102,24 @@ export function ShellHeader({
     return () => window.clearInterval(timer);
   }, []);
   const header = cairoHeader(now, firstName, cycleStartDay);
-  const fresh = status.data ? freshness(status.data, now.getTime()) : null;
   const title = home ? header.greeting : head.title;
   return (
     <header className="shell-header">
       <div>
-        <Eyebrow>{header.eyebrow}</Eyebrow>
+        <div className="shell-line">
+          <Eyebrow>{header.eyebrow}</Eyebrow>
+          <Freshness status={status} now={now.getTime()} />
+        </div>
         {title && <h1>{title}</h1>}
         {head.summary && <Summary>{head.summary}</Summary>}
       </div>
       <div className="shell-actions">
-        <div className="button-row">
-          <button className="secondary command-trigger" onClick={search}>
-            <Search size={14} />
-            Find an agent<kbd>Ctrl K</kbd>
-          </button>
-          <Link className="primary" to="/coaching?view=log">
-            Log coaching
-          </Link>
-        </div>
-        <Link
-          to="/settings"
-          className={`freshness ${status.error ? "bad" : (fresh?.tone ?? "waiting")}`}
-        >
-          <i aria-hidden="true">●</i>{" "}
-          {status.error
-            ? "Sync status unavailable"
-            : (fresh?.text ?? "Checking source freshness…")}
+        <button className="secondary command-trigger" onClick={search}>
+          <Search size={14} />
+          Find an agent<kbd>Ctrl K</kbd>
+        </button>
+        <Link className="primary" to="/coaching?view=log">
+          Log coaching
         </Link>
       </div>
     </header>

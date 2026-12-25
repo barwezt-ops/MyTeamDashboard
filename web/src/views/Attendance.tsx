@@ -132,11 +132,15 @@ function Table({
     Math.min(focus[1], view.days.length - 1),
   ];
   useEffect(() => {
-    // Bring the latest results into view.
+    // Bring the latest results into view, with the days before them rather than
+    // the empty days ahead.
     const box = scroller.current;
     const mark = box?.querySelector<HTMLElement>("th.is-yesterday");
     if (box && mark)
-      box.scrollLeft = Math.max(0, mark.offsetLeft - box.clientWidth / 2);
+      box.scrollLeft = Math.max(
+        0,
+        mark.offsetLeft + mark.offsetWidth * 3 - box.clientWidth,
+      );
   }, [view.cycle.from]);
   function move(event: KeyboardEvent, row: number, column: number) {
     const step = {
@@ -203,15 +207,23 @@ function Table({
                 <b>{Number(day.date.slice(8))}</b>
               </th>
             ))}
-            <th scope="col">Late</th>
-            <th scope="col">Late time</th>
-            <th scope="col">Missing</th>
+            <th scope="col" className="total">
+              Late
+            </th>
+            <th scope="col" className="total">
+              Late time
+            </th>
+            <th scope="col" className="total">
+              Missing
+            </th>
             {absenceTypes.map((type) => (
-              <th scope="col" key={type}>
+              <th scope="col" className="total" key={type}>
                 {type}
               </th>
             ))}
-            <th scope="col">Breaks</th>
+            <th scope="col" className="total">
+              Breaks
+            </th>
           </tr>
         </thead>
         <tbody>
@@ -260,22 +272,21 @@ function Table({
                     <span aria-hidden="true">
                       <HeatCell status={cell.status} />
                     </span>
-                    {!!cell.incidents.length && (
-                      <i className="incident-marker" aria-hidden="true">
-                        !
-                      </i>
+                    {cell.mark && (
+                      <b className="cell-text" aria-hidden="true">
+                        {cell.mark}
+                      </b>
                     )}
-                    {!!cell.late && <i className="mark late" />}
-                    {!!cell.missing && <i className="mark missing" />}
+                    {!!cell.incidents.length && (
+                      <i className="incident-marker" aria-hidden="true" />
+                    )}
                     {cell.correction && (
-                      <i className="correction-mark" aria-hidden="true">
-                        {cell.correction.state === "corrected" ? "*" : "✓"}
-                      </i>
+                      <i className="correction-mark" aria-hidden="true" />
                     )}
                   </button>
                 </td>
               ))}
-              <td className="total mono">{row.totals.lateCount}</td>
+              <td className="total mono">{row.totals.lateCount || "—"}</td>
               <td className="total mono">
                 {row.totals.lateMinutes
                   ? duration(row.totals.lateMinutes)
@@ -443,9 +454,6 @@ export function Attendance() {
           Flagged only
         </label>
         <span className="toolbar-end">
-          <Link className="panel-link" to="/schedule">
-            Edit schedule →
-          </Link>
           <Link className="panel-link" to="/discrepancies">
             Review discrepancies →
           </Link>
@@ -481,13 +489,14 @@ export function Attendance() {
         )}
         <div className="panel-foot-legend grid-legend">
           <HeatLegend />
+          <span>Numbers are minutes late or missing</span>
+          <span>AL annual, S sick, C casual, U unpaid, B break exceeded</span>
           <span>
-            <i className="mark late" /> late minutes
+            <i className="incident-marker" /> violation
           </span>
           <span>
-            <i className="mark missing" /> missing minutes
+            <i className="correction-mark" /> corrected or explained
           </span>
-          <span>Outlined cells are the plan.</span>
         </div>
       </Section>
       {day && (
@@ -496,26 +505,28 @@ export function Attendance() {
           title={`${day.row.name} · ${shortDate(day.cell.date)}`}
           close={() => setDay(null)}
         >
-          <p className="day-status">
+          <div className="day-status">
             <HeatCell status={day.cell.status} />{" "}
-            {day.cell.planned ? "Planned: " : ""}
-            {day.cell.status ?? "No record"}
-          </p>
+            <strong>
+              {day.cell.planned ? "Planned: " : ""}
+              {day.cell.status ?? "No record"}
+            </strong>
+            <ActionMenu
+              target={{
+                type: "day",
+                code: day.row.code,
+                name: day.row.name,
+                what: shortDate(day.cell.date),
+                dates: [day.cell.date],
+                parts: day.cell.recorded
+                  ? ["late", "missing", "break", "absence"]
+                  : [],
+              }}
+              today={view.today}
+            />
+          </div>
           <Details cell={day.cell} />
           <Why code={day.row.code} dates={[day.cell.date]} />
-          <ActionMenu
-            target={{
-              type: "day",
-              code: day.row.code,
-              name: day.row.name,
-              what: shortDate(day.cell.date),
-              dates: [day.cell.date],
-              parts: day.cell.recorded
-                ? ["late", "missing", "break", "absence"]
-                : [],
-            }}
-            today={view.today}
-          />
           {day.cell.recorded && (
             <CorrectStatus
               code={day.row.code}

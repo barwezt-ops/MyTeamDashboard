@@ -136,7 +136,7 @@ test("team table: sort, columns, density, saved views and profile links", async 
   await expect(
     table.getByRole("columnheader", { name: "Late", exact: true }),
   ).toHaveAttribute("aria-sort", "descending");
-  await page.getByText("Columns", { exact: true }).click();
+  await page.getByRole("button", { name: "Columns", exact: true }).click();
   // Every column of the sheet's Team View is offered.
   for (const label of teamViewColumns)
     await expect(
@@ -153,12 +153,14 @@ test("team table: sort, columns, density, saved views and profile links", async 
     table.locator("tbody tr").filter({ hasText: "Casey H." }),
   ).toContainText("1h 16m");
   await expectAccessible(page);
-  await page.getByText("Columns", { exact: true }).click();
+  await page.getByRole("button", { name: "Columns", exact: true }).click();
+  await page.getByRole("button", { name: "View options" }).click();
   await page.getByRole("button", { name: "Compact" }).click();
   await page.getByLabel("Save as").fill("Lateness review");
   await page.getByRole("button", { name: "Save view" }).click();
   await expect(page.getByRole("status")).toContainText("saved");
   await page.reload();
+  await page.getByRole("button", { name: "View options" }).click();
   await page.getByLabel("Saved view").selectOption("Lateness review");
   await expect(
     table.getByRole("columnheader", { name: "MTD OT Hours" }),

@@ -5,6 +5,7 @@ import { fullDate, shortDate } from "../../../server/src/v2/templates";
 import type { WfmRequest } from "../../../server/src/v2/wfm";
 import { api, message } from "../api";
 import { DataTable, Empty, ErrorNotice, Section } from "../components/ui";
+import { MenuList, Popover } from "../components/Popover";
 import { useAct } from "./ActionMenu";
 import { useShared, useView } from "./context";
 import { copy, tableHtml, tableText } from "./copy";
@@ -87,7 +88,7 @@ function FinishedTab({ finished }: { finished: Data["finished"] }) {
 export function WfmFollowup() {
   const result = useView<Data>("/v2/wfm");
   const { notify } = useShared();
-  const { run, busy, error } = useAct();
+  const { run, error } = useAct();
   const [cycle, setCycle] = useState("");
   // Null until the owner ticks something: Waiting rows are ticked by default.
   const [ticked, setTicked] = useState<Set<string> | null>(null);
@@ -174,8 +175,10 @@ export function WfmFollowup() {
                 <th>Requested</th>
                 <th>TL comment</th>
                 <th>State</th>
-                <th className="numeric">Days waited</th>
-                <th>Actions</th>
+                <th className="numeric">Waited</th>
+                <th>
+                  <span className="visually-hidden">Actions</span>
+                </th>
               </tr>
             </thead>
             <tbody>
@@ -193,16 +196,16 @@ export function WfmFollowup() {
                       }}
                     />
                   </td>
-                  <td>{row.name}</td>
+                  <td className="wfm-name">{row.name}</td>
                   <td className="mono">{shortDate(row.date)}</td>
                   <td>{row.current}</td>
                   <td>{row.update}</td>
-                  <td>{row.comment || "—"}</td>
+                  <td className="wfm-comment">{row.comment || "—"}</td>
                   <td>
                     <span className={tone[row.state]}>{row.state}</span>
                     {row.answer && <small> WFM: {row.answer}</small>}
                   </td>
-                  <td className="numeric mono">{row.waited}</td>
+                  <td className="numeric mono">{row.waited}d</td>
                   <td>
                     <div className="button-row wfm-actions">
                       <button
@@ -215,36 +218,42 @@ export function WfmFollowup() {
                       >
                         Copy TL comment
                       </button>
-                      {row.state !== "Done" && (
-                        <>
-                          <button
-                            type="button"
-                            className="secondary small"
-                            disabled={busy}
-                            onClick={() =>
-                              act(row, "accept", "Accepted WFM's version.")
-                            }
-                          >
-                            Accept WFM's version
-                          </button>
-                          <button
-                            type="button"
-                            className="secondary small"
-                            disabled={busy}
-                            onClick={() => act(row, "again", "Asked again.")}
-                          >
-                            Ask again
-                          </button>
-                        </>
-                      )}
-                      <button
-                        type="button"
-                        className="secondary small"
-                        disabled={busy}
-                        onClick={() => act(row, "dismiss", "Dismissed.")}
+                      <Popover
+                        label={`More for ${row.name} ${shortDate(row.date)}`}
+                        className="action-more"
+                        button="⋯"
                       >
-                        Dismiss
-                      </button>
+                        {(close) => (
+                          <MenuList
+                            close={close}
+                            items={[
+                              ...(row.state === "Done"
+                                ? []
+                                : [
+                                    {
+                                      label: "Ask again",
+                                      onSelect: () =>
+                                        act(row, "again", "Asked again."),
+                                    },
+                                    {
+                                      label: "Accept WFM's version",
+                                      onSelect: () =>
+                                        act(
+                                          row,
+                                          "accept",
+                                          "Accepted WFM's version.",
+                                        ),
+                                    },
+                                  ]),
+                              {
+                                label: "Dismiss",
+                                onSelect: () =>
+                                  act(row, "dismiss", "Dismissed."),
+                              },
+                            ]}
+                          />
+                        )}
+                      </Popover>
                     </div>
                   </td>
                 </tr>

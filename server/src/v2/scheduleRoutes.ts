@@ -11,6 +11,8 @@ import { agentsOf, scheduleOf } from "../db/repo.js";
 import { statusLabels } from "../db/statusLabels.js";
 import { plusDays } from "../parse/normalize.js";
 import { refreshAttendanceRules } from "../rules/index.js";
+import { datesBetween } from "./cycle.js";
+import { noLine, planState, working } from "./queues.js";
 import { plannedDay, type LineHistory } from "./sources.js";
 import { shortName } from "./templates.js";
 
@@ -99,6 +101,54 @@ export function scheduleRoutes(db: Db, config: Config, today: () => string) {
           .map((row) => ({ ...row, name: mine.get(row.code)! })),
       });
     }),
+  );
+  /** The plan for two weeks, one row per agent, from the shared schedule. */
+  router.get(
+    "/schedule/days",
+    endpoint(
+      { query: z.strictObject({ from: day.optional() }) },
+      ({ query }, _req, res) => {
+        const from = query.from ?? today();
+        const dates = datesBetween(from, plusDays(from, 13));
+        const dated = scheduleOf(db, { from, to: dates.at(-1)! });
+        const history = db
+          .prepare("SELECT * FROM line_history ORDER BY id")
+          .all() as LineHistory[];
+        const rows = team().map((agent) => {
+          const own = dated.filter((row) => row.code === agent.code);
+          const lines = history.filter((row) => row.code === agent.code);
+          return {
+            code: agent.code,
+            name: shortName(agent),
+            line: lines.at(-1)?.line || noLine,
+            days: dates.map((date) => {
+              const row = plannedDay(agent.code, date, own, lines, config);
+              return {
+                date,
+                state: planState(row?.status),
+                start: row?.shiftStart || "",
+                end: row?.shiftEnd || "",
+                wfh: row?.raw === "WFH",
+                source: row?.source ?? null,
+              };
+            }),
+          };
+        });
+        res.json({
+          today: today(),
+          dates,
+          rows: rows.sort(
+            (a, b) =>
+              Number(a.line === noLine) - Number(b.line === noLine) ||
+              a.line.localeCompare(b.line) ||
+              a.name.localeCompare(b.name),
+          ),
+          working: dates.map(
+            (_, i) => rows.filter((row) => working(row.days[i].state)).length,
+          ),
+        });
+      },
+    ),
   );
   router.put(
     "/schedule/patterns",

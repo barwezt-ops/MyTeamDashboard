@@ -49,7 +49,8 @@ test("review fixes: sticky sidebar, first-name initials, phone tiles and unobscu
           );
           const nav = await page.locator(".sidebar").boundingBox();
           const last = await page
-            .locator("main.content > :last-child")
+            .locator("main.content > :visible")
+            .last()
             .boundingBox();
           // Not measurable yet, so poll again.
           if (!nav || !last) return Number.POSITIVE_INFINITY;

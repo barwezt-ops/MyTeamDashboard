@@ -106,7 +106,7 @@ function summary(agent: Agent) {
 }
 export function createRoutes(db: Db, config: Config, sync: SyncService) {
   const router = Router();
-  router.use("/v2", v2Routes(db, config, sync.today));
+  router.use("/v2", v2Routes(db, config, sync.today, sync.now));
   const findAgent = (code: string) =>
     agentsOf(db).find((agent) => agent.code === code);
   function filtered(query: z.output<typeof filters>) {
@@ -270,10 +270,26 @@ export function createRoutes(db: Db, config: Config, sync: SyncService) {
       },
     ),
   );
+  /** Two agents can share a first name, so the screen gets the initial too. */
+  const named = (rows: ReturnType<typeof filtered>) => {
+    const names = new Map(
+      agentsOf(db).map((agent) => [agent.code, shortName(agent)]),
+    );
+    return rows.map((row) => ({
+      ...row,
+      shortName: names.get(row.code) ?? row.firstName,
+      ...(row.members && {
+        members: row.members.map((member) => ({
+          ...member,
+          name: names.get(member.code) ?? member.name,
+        })),
+      }),
+    }));
+  };
   router.get(
     "/discrepancies",
     endpoint({ query: filters }, ({ query }, _req, res) =>
-      res.json(filtered(query)),
+      res.json(named(filtered(query))),
     ),
   );
   router.get(

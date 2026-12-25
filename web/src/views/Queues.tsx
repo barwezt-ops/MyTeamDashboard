@@ -1,6 +1,10 @@
 import { Link } from "react-router-dom";
 import type { BoardView } from "../../../server/src/v2/board";
-import { shortDate, weekdayName } from "../../../server/src/v2/templates";
+import {
+  clockTime,
+  shortDate,
+  weekdayName,
+} from "../../../server/src/v2/templates";
 import { DataTable, Empty, Section } from "../components/ui";
 import { useHead, useView } from "../v2/context";
 import { LoadError, Person, Skeleton } from "../v2/parts";
@@ -54,8 +58,11 @@ function Board({ view }: { view: BoardView }) {
   return (
     <Section
       title="Today’s board"
-      number="01"
-      action={<span className="panel-note">{shortDate(view.today)}</span>}
+      action={
+        <Link className="panel-link" to="/schedule">
+          Edit schedule →
+        </Link>
+      }
     >
       {view.board.length ? (
         <div className="board">
@@ -85,7 +92,7 @@ function Board({ view }: { view: BoardView }) {
                           className={agent.state === "on" ? "tag good" : "tag"}
                         >
                           {agent.state === "on"
-                            ? (agent.shiftStart ?? "on")
+                            ? (clockTime(agent.shiftStart) ?? "on")
                             : agent.state}
                         </span>
                       </li>
@@ -107,7 +114,6 @@ function Coverage({ view }: { view: BoardView }) {
   return (
     <Section
       title="Coverage, next 14 days"
-      number="02"
       action={
         <Link className="panel-link" to="/settings#staffing">
           {view.anyBaseline ? "Edit baselines →" : "Set baselines →"}
@@ -128,7 +134,8 @@ function Coverage({ view }: { view: BoardView }) {
               <th>Line</th>
               {view.dates.map((date) => (
                 <th key={date} className="numeric">
-                  <small>{weekdayName(date)}</small> {shortDate(date)}
+                  <small>{weekdayName(date)}</small>
+                  {shortDate(date)}
                 </th>
               ))}
             </tr>
@@ -179,18 +186,12 @@ export function Queues() {
           line yet.
         </p>
       )}
-      <p>
-        <Link className="panel-link" to="/schedule">
-          Edit schedule →
-        </Link>
-      </p>
       <Board view={view} />
       <Coverage view={view} />
-      <Fortnight view={view} />
+      {!!view.nextFortnight.length && <Fortnight view={view} />}
       <div className="queue-lower">
         <Section
           title="Leave calendar"
-          number="03"
           action={<span className="panel-note">Next 31 days</span>}
         >
           {view.leave.length ? (
@@ -224,7 +225,7 @@ export function Queues() {
             <Empty>No leave on the schedule.</Empty>
           )}
         </Section>
-        <Section title="Line changes" number="04">
+        <Section title="Line changes">
           {view.changes.length ? (
             <ul className="facts">
               {view.changes.map((row) => (

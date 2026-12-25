@@ -23,7 +23,7 @@ import {
   callDuration,
   callPercent,
 } from "./callWording.js";
-import { shortDate } from "./templates.js";
+import { shortDate, shortName } from "./templates.js";
 export function callCandidates(
   code: string,
   c: CallComparison,
@@ -179,7 +179,7 @@ export function callsHome(data: DashboardData) {
         a.calls.verdicts[key] === "Needs coaching" ? [metric] : [],
       );
       return metrics.length
-        ? [{ code: a.code, name: a.firstName, metric: metrics.join(" / ") }]
+        ? [{ code: a.code, name: shortName(a), metric: metrics.join(" / ") }]
         : [];
     });
   return {

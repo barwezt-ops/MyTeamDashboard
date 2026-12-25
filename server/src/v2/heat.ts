@@ -30,8 +30,11 @@ export function heatStatus(
   if (attendance) {
     const { status } = attendance;
     if (status === "Absent") return "Absent";
+    // Arriving late also reports the same minutes as missing. That is one late
+    // arrival, so only missing time beyond it colours the day as missing.
+    if (isLate(attendance) && (attendance.missing ?? 0) <= attendance.late!)
+      return "Late";
     if (isMissing(attendance)) return "Missing";
-    if (isLate(attendance)) return "Late";
     if (status === "Present") return "Present";
     if (onLeave(status)) return "Leave / sick";
     if (status === "Off Day" || excluded(status)) return "Off";

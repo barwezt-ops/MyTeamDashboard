@@ -69,7 +69,7 @@ test("V2 authenticated data, owner records, validation and backup inclusion", as
   expect(
     (await page.request.post("/api/v2/coachings", { data: {} })).status(),
   ).toBe(400);
-  await page.goto("/settings");
+  await page.goto("/settings?tab=data");
   await expect(page.getByRole("heading", { name: "Backups" })).toBeVisible();
   for (const width of [1440, 390]) {
     await page.setViewportSize({ width, height: 1000 });

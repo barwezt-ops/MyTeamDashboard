@@ -3,12 +3,13 @@ import { Why } from "../v2/Why";
 import { useState } from "react";
 import { Check, Copy } from "lucide-react";
 import type { DiscrepancyRow, Scope } from "../../../server/src/api/dto";
-import { fullDate } from "../../../server/src/v2/templates";
+import { shortDate } from "../../../server/src/v2/templates";
 import { useHead, useView } from "../v2/context";
 import { ActionMenu, type ActionTarget } from "../v2/ActionMenu";
 import { BulkActions, ClearBefore, UnreadComments } from "../v2/Review";
-import { ruleNames } from "../v2/ruleNames";
+import { itemText, ruleNames } from "../v2/ruleNames";
 import { api, message, query } from "../api";
+import { Popover } from "../components/Popover";
 import {
   CardCell,
   DataTable,
@@ -39,6 +40,9 @@ export function Discrepancies({
   const [busy, setBusy] = useState(false);
   const filters = { scope, from, to, rule, state, q };
   const result = useView<DiscrepancyRow[]>("/discrepancies" + query(filters));
+  const cycles =
+    useView<{ cycles: { from: string; to: string }[] }>("/v2/cycle-flags").data
+      ?.cycles ?? [];
   const visible = result.data ?? [];
   useHead("Review", "Attendance and schedule items that need a look.");
   const today = new Intl.DateTimeFormat("en-CA", {
@@ -48,7 +52,7 @@ export function Discrepancies({
     type: "discrepancy",
     id: row.id,
     code: row.code,
-    name: row.firstName || row.code,
+    name: row.shortName || row.firstName || row.code,
     what: ruleNames[row.ruleId] ?? row.ruleId,
     dates: [row.date],
     parts: [],
@@ -158,7 +162,7 @@ export function Discrepancies({
         title="Review queue"
         action={
           <button
-            className="secondary"
+            className="secondary small"
             onClick={() => void copy()}
             disabled={!visible.length}
           >
@@ -166,29 +170,33 @@ export function Discrepancies({
           </button>
         }
       >
-        <ClearBefore />
-        <div className="filter-row">
+        <div className="toolbar panel-toolbar">
           <SearchBox value={q} onChange={setQ} />
           <label>
-            From
-            <input
-              type="date"
-              value={from}
-              max={to || undefined}
-              onChange={(event) => setFrom(event.target.value)}
-            />
+            <span>Cycle</span>
+            <select
+              value={
+                cycles.find((c) => c.from === from && c.to === to)?.from ?? ""
+              }
+              onChange={(event) => {
+                const cycle = cycles.find((c) => c.from === event.target.value);
+                setFrom(cycle?.from ?? "");
+                setTo(cycle?.to ?? "");
+              }}
+            >
+              <option value="">
+                {from || to ? "Chosen dates" : "All cycles"}
+              </option>
+              {cycles.map((cycle, i) => (
+                <option key={cycle.from} value={cycle.from}>
+                  {shortDate(cycle.from)} to {shortDate(cycle.to)}
+                  {i ? "" : " (current)"}
+                </option>
+              ))}
+            </select>
           </label>
           <label>
-            To
-            <input
-              type="date"
-              value={to}
-              min={from || undefined}
-              onChange={(event) => setTo(event.target.value)}
-            />
-          </label>
-          <label>
-            Type
+            <span>Type</span>
             <select
               value={rule}
               onChange={(event) => setRule(event.target.value)}
@@ -202,7 +210,7 @@ export function Discrepancies({
             </select>
           </label>
           <label>
-            State
+            <span>State</span>
             <select
               value={state}
               onChange={(event) => setState(event.target.value)}
@@ -216,6 +224,33 @@ export function Discrepancies({
               ))}
             </select>
           </label>
+          <Popover label="Dates and clean-up" button="Dates and clean-up">
+            <div className="menu-fields">
+              <label>
+                From
+                <input
+                  type="date"
+                  value={from}
+                  max={to || undefined}
+                  onChange={(event) => setFrom(event.target.value)}
+                />
+              </label>
+              <label>
+                To
+                <input
+                  type="date"
+                  value={to}
+                  min={from || undefined}
+                  onChange={(event) => setTo(event.target.value)}
+                />
+              </label>
+              <ClearBefore />
+            </div>
+          </Popover>
+          <span className="toolbar-end panel-note">
+            {result.data &&
+              `${visible.length} ${visible.length === 1 ? "item" : "items"}`}
+          </span>
         </div>
         {result.error && (
           <ErrorNotice retry={result.reload}>{result.error}</ErrorNotice>
@@ -270,14 +305,14 @@ export function Discrepancies({
                     onChange={(event) => selectAll(event.target.checked)}
                   />
                 </th>
-                <th>Code</th>
-                <th>Name</th>
-                <th>Team Leader</th>
-                <th>Account</th>
+                <th>Agent</th>
                 <th>Date</th>
-                <th>Missing</th>
+                <th>What</th>
                 <th>TL Comment</th>
                 <th>State</th>
+                <th>
+                  <span className="visually-hidden">Actions</span>
+                </th>
               </tr>
             </thead>
             <tbody role="rowgroup">
@@ -291,33 +326,39 @@ export function Discrepancies({
                       onChange={() => toggle(row.id)}
                     />
                   </CardCell>
-                  <CardCell label="Code" className="mono">
-                    {row.code}
+                  <CardCell label="Agent">
+                    {row.members ? (
+                      <strong>Team</strong>
+                    ) : (
+                      <>
+                        <button
+                          type="button"
+                          className="agent-link"
+                          onClick={() => openAgent(row.code)}
+                        >
+                          {row.shortName || row.firstName || row.code}
+                        </button>{" "}
+                        <small className="mono quiet">{row.code}</small>
+                      </>
+                    )}
                   </CardCell>
-                  <CardCell label="Name">
-                    <button
-                      className="agent-link"
-                      onClick={() => openAgent(row.code)}
-                    >
-                      {row.firstName || row.code}
-                    </button>
+                  <CardCell label="Date" className="nowrap">
+                    {shortDate(row.date)}
                   </CardCell>
-                  <CardCell label="Team Leader">{row.tl || "—"}</CardCell>
-                  <CardCell label="Account">{row.account || "—"}</CardCell>
-                  <CardCell label="Date" className="mono nowrap">
-                    {fullDate(row.date)}
-                  </CardCell>
-                  <CardCell label="Missing">
-                    <span className="rule-tag">{ruleNames[row.ruleId]}</span>{" "}
-                    {row.missing}{" "}
-                    <ActionMenu target={target(row)} today={today} />
+                  <CardCell label="What" className="review-what">
+                    <strong>{ruleNames[row.ruleId]}</strong>
+                    <span className="quiet">
+                      {itemText(row.ruleId, row.missing) !==
+                        ruleNames[row.ruleId] &&
+                        itemText(row.ruleId, row.missing)}
+                    </span>
                     <Why code={row.code} dates={[row.date]} />
                     {row.ruleId === "D1" &&
                       row.missing.startsWith("Not in your paste since") && (
                         <MissingAgentActions code={row.code} />
                       )}
                     {row.members && <ScheduleMembers members={row.members} />}
-                    {row.attendanceLabel && (
+                    {row.attendanceLabel?.includes(" · ") && (
                       <small className="correction-note">
                         {row.attendanceLabel}
                       </small>
@@ -366,6 +407,9 @@ export function Discrepancies({
                         ))}
                       </select>
                     )}
+                  </CardCell>
+                  <CardCell label="Actions" className="row-actions">
+                    <ActionMenu target={target(row)} today={today} />
                   </CardCell>
                 </tr>
               ))}

@@ -71,6 +71,7 @@ test("sign in, review views, add an agent note, and copy the email table", async
   await expect(
     agent.getByText("Avery S.", { exact: true }).first(),
   ).toBeVisible();
+  await agent.getByRole("button", { name: /^More for/ }).click();
   await agent.getByRole("button", { name: "Add note" }).click();
   const note = page.getByRole("dialog", { name: "Add private note" });
   await note.getByLabel("Note", { exact: true }).fill("Sample follow-up");
@@ -151,6 +152,7 @@ test("sign in, review views, add an agent note, and copy the email table", async
         page.getByText("Records that would be stored"),
       ).toBeVisible();
       await expect(page.getByText("Sample statuses")).toBeVisible();
+      await page.getByRole("link", { name: "Backups & activity" }).click();
       const download = page.waitForEvent("download");
       await page.getByRole("link", { name: "Download backup" }).click();
       const backup = await download;

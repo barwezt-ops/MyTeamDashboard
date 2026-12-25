@@ -1,7 +1,7 @@
 // The Home screen: yesterday's results next to today's plan.
 import { callsHome } from "./calls.js";
 import { plusDays } from "../parse/normalize.js";
-import { datesBetween, firstCoachingDue } from "./cycle.js";
+import { datesBetween, daysApart, firstCoachingDue } from "./cycle.js";
 import type { DashboardData, V2Agent } from "./data.js";
 import {
   breaksPerfectAttendance,
@@ -113,7 +113,90 @@ const oneDecimal = (n: number) => String(Math.round(Math.abs(n) * 10) / 10);
 const mean = (values: number[]) =>
   values.length ? values.reduce((a, b) => a + b, 0) / values.length : null;
 
-export function homeView(data: DashboardData) {
+/** Team totals for the days of a cycle that have results so far. */
+function cycleTotals(data: DashboardData, count: number) {
+  const agents = data.agents.filter((agent) => agent.active);
+  const rows = agents.flatMap((agent) =>
+    agent.calendar
+      .slice(0, count)
+      .flatMap((day) => (day.attendance ? [day.attendance] : [])),
+  );
+  return {
+    recorded: rows.length > 0,
+    late: rows.filter(isLate).length,
+    lateMinutes: sum(rows, "late"),
+    missing: sum(rows.filter(isMissing), "missing"),
+    absent: rows.filter(isUnplanned).length,
+    breaks: rows.filter((day) => day.breakExceeded).length,
+    breakMinutes: sum(rows, "breakMinutes"),
+  };
+}
+
+/** This cycle so far next to the same number of days last cycle. */
+export function cycleSoFar(data: DashboardData, previous?: DashboardData) {
+  const { cycle } = data;
+  const last = reportDay(data) < cycle.to ? reportDay(data) : cycle.to;
+  const days = Math.max(0, daysApart(cycle.from, last) + 1);
+  const now = cycleTotals(data, days);
+  if (!days || !now.recorded) return null;
+  const before = previous && cycleTotals(previous, days);
+  const compare = (
+    value: number,
+    then: number | undefined,
+    format: (value: number) => string = String,
+  ) => {
+    if (then === undefined || !before!.recorded)
+      return { change: "no earlier cycle to compare", tone: "accent" as Tone };
+    const difference = Math.round(value - then);
+    return difference
+      ? {
+          change: `${format(Math.abs(difference))} ${difference > 0 ? "more" : "less"} than last cycle`,
+          tone: (difference > 0 ? "warn" : "good") as Tone,
+        }
+      : { change: "same as last cycle", tone: "accent" as Tone };
+  };
+  return {
+    days,
+    through: last,
+    items: [
+      {
+        key: "late",
+        label: "Late arrivals",
+        value: String(now.late),
+        detail: now.late ? say.duration(now.lateMinutes) : "",
+        ...compare(now.late, before?.late),
+      },
+      {
+        key: "missing",
+        label: "Missing time",
+        value: say.duration(now.missing),
+        detail: "",
+        ...compare(now.missing, before?.missing, say.duration),
+      },
+      {
+        key: "absent",
+        label: "Unplanned absence",
+        value: String(now.absent),
+        detail: now.absent === 1 ? "day" : "days",
+        ...compare(now.absent, before?.absent),
+      },
+      {
+        key: "breaks",
+        label: "Break exceeds",
+        value: String(now.breaks),
+        detail: now.breaks ? say.overInTotal(now.breakMinutes) : "",
+        ...compare(now.breaks, before?.breaks),
+      },
+    ],
+  };
+}
+
+export function homeView(
+  data: DashboardData,
+  previous?: DashboardData,
+  /** The time in Cairo, so a shift that has started is no longer a deadline. */
+  clock = "00:00",
+) {
   const { today, yesterday, cycle } = data;
   const names = new Map(
     data.agents.map((agent) => [agent.code, say.shortName(agent)]),
@@ -268,7 +351,15 @@ export function homeView(data: DashboardData) {
     const count = plan.filter((row) => row.state === state).length;
     return count ? [`${count} ${label}`] : [];
   });
+  const byStart = new Map<string, number>();
+  for (const row of present)
+    if (row.shiftStart)
+      byStart.set(row.shiftStart, (byStart.get(row.shiftStart) ?? 0) + 1);
   const floor = {
+    /** When people start today, earliest first. */
+    starts: [...byStart]
+      .sort((a, b) => a[0].localeCompare(b[0]))
+      .map(([time, people]) => ({ time: say.clockTime(time)!, people })),
     scheduled: present.length,
     team: plan.length,
     avatars: present.map(({ code, name }) => ({ code, name })),
@@ -297,7 +388,25 @@ export function homeView(data: DashboardData) {
     }));
   const urgentFlags = data.flags.filter((flag) => flag.severity === "URGENT");
   const urgentCodes = [...new Set(urgentFlags.map((flag) => flag.code))];
+  /** Everything urgent about one person in a few words. */
+  const urgentAbout = (code: string) => {
+    const own = urgentFlags.filter((flag) => flag.code === code);
+    const cascade = own.filter((flag) => flag.kind.startsWith("cascade-"));
+    return [
+      ...own
+        .filter((flag) => !cascade.includes(flag))
+        .map((flag) => flag.reason.replace(" this cycle", "")),
+      ...(cascade.length
+        ? [`${say.plural(cascade.length, "violation")} to cascade`]
+        : []),
+    ];
+  };
   const urgent = {
+    people: urgentCodes.map((code) => ({
+      code,
+      name: names.get(code)!,
+      about: urgentAbout(code),
+    })),
     codes: urgentCodes,
     sentences: urgentFlags.map(
       (flag) => `${names.get(flag.code)} ${flag.clause ?? flag.reason}`,
@@ -384,14 +493,10 @@ export function homeView(data: DashboardData) {
   };
 
   // Today's busiest shift start gives the summary its deadline.
-  const starts = new Map<string, number>();
-  for (const row of present)
-    if (row.shiftStart)
-      starts.set(row.shiftStart, (starts.get(row.shiftStart) ?? 0) + 1);
   const rush =
-    [...starts].sort(
-      (a, b) => b[1] - a[1] || a[0].localeCompare(b[0]),
-    )[0]?.[0] ?? null;
+    [...byStart]
+      .filter(([start]) => start > clock)
+      .sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]))[0]?.[0] ?? null;
   const dueCodes = new Set(
     data.flags
       .filter(
@@ -408,6 +513,9 @@ export function homeView(data: DashboardData) {
     scheduleNotice: say.scheduleNotice(data.scheduleCoverage),
     reportDay: day,
     calls: callsHome(data),
+    soFar: cycleSoFar(data, previous),
+    followUps: data.flags.filter((flag) => flag.kind.includes("followup"))
+      .length,
     reportLabel,
     summary: say.homeSummary({
       urgentPeople: urgentCodes.length,

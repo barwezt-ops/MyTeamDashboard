@@ -88,6 +88,8 @@ export interface DiscrepancyRow extends Discrepancy {
   explanation?: string;
   attendanceLabel?: string;
   firstName: string;
+  /** First name and last initial, for the screen. */
+  shortName?: string;
   tl: string;
   account: string;
 }

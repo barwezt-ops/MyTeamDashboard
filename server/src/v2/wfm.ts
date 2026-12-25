@@ -171,7 +171,11 @@ export function wfmRequests(db: Db, config: Config, today: string) {
       ];
     })
     .sort(
-      (a, b) => b.date.localeCompare(a.date) || a.name.localeCompare(b.name),
+      // What still needs a chase comes first, then the newest day.
+      (a, b) =>
+        Number(a.state === "Done") - Number(b.state === "Done") ||
+        b.date.localeCompare(a.date) ||
+        a.name.localeCompare(b.name),
     );
 }
 export type WfmRequest = ReturnType<typeof wfmRequests>[number];

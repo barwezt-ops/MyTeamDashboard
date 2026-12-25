@@ -1,10 +1,19 @@
 import { Why } from "../v2/Why";
-import { LeaverAnswer, PersonPanel } from "../v2/People";
+import {
+  ExcuseDialog,
+  LeaveDialog,
+  LeaverAnswer,
+  PauseDialog,
+  PersonPanel,
+  usePerson,
+  type Person,
+} from "../v2/People";
+import { MenuList, Popover } from "../components/Popover";
 import { WrongShift } from "../v2/WrongShift";
 import { ActionMenu, flagTarget } from "../v2/ActionMenu";
-import { ruleNames } from "../v2/ruleNames";
+import { itemText, ruleNames } from "../v2/ruleNames";
 import { Calls } from "../v2/Calls";
-import { MarkCoached, UndoCoaching } from "../v2/coachingOutside";
+import { MarkDialog, UndoCoaching } from "../v2/coachingOutside";
 import {
   useCallback,
   useEffect,
@@ -47,7 +56,7 @@ type Profile = ProfileView & { cycles: { from: string; to: string }[] };
 type Dialog =
   | { type: "note"; note: NoteDraft }
   | { type: "dismiss"; flag: Profile["flags"][number] }
-  | { type: "mpr" | "escalation" }
+  | { type: "mpr" | "escalation" | "coached" | "leave" | "pause" | "excuse" }
   | null;
 
 const resultTone: Record<string, string> = {
@@ -59,10 +68,12 @@ const resultTone: Record<string, string> = {
 function Header({
   view,
   drawer,
+  person,
   open,
 }: {
   view: Profile;
   drawer: boolean;
+  person?: Person;
   open: (dialog: Dialog) => void;
 }) {
   const { agent } = view;
@@ -70,98 +81,118 @@ function Header({
   const coach = (tab: string) =>
     `/coaching?agent=${encodeURIComponent(agent.code)}&view=${tab}`;
   const leave = () => window.dispatchEvent(new Event("dashboard:close-drawer"));
+  const facts = [
+    ["Code", agent.code],
+    ["Department", agent.department],
+    ["Line", agent.line],
+    ["Shift", agent.shift],
+    ["Account", agent.account],
+    [
+      "Hired",
+      agent.hireDate &&
+        [fullDate(agent.hireDate), agent.tenure].filter(Boolean).join(" · "),
+    ],
+    ["HR status", agent.status],
+  ].filter(([, value]) => value);
   return (
     <section className="panel profile-head" aria-label="Agent">
-      <span aria-hidden="true">
-        <Avatar name={agent.shortName} code={agent.code} />
-      </span>
       <div className="profile-identity">
-        {drawer ? <h2>{agent.shortName}</h2> : null}
-        {!drawer && <p className="profile-name">{agent.shortName}</p>}
-        <dl>
-          {[
-            ["Code", agent.code],
-            ["Line", agent.line],
-            ["Department", agent.department],
-            ["Shift", agent.shift],
-            ["Account", agent.account],
-            ["Team Leader", agent.teamLeader],
-            [
-              "Hired",
-              agent.hireDate &&
-                [fullDate(agent.hireDate), agent.tenure]
-                  .filter(Boolean)
-                  .join(" · "),
-            ],
-            ["HR status", agent.status],
-          ].map(([label, value]) => (
-            <div key={label}>
-              <dt>{label}</dt>
-              <dd
-                title={
-                  label === "Department" ? agent.departmentTooltip : undefined
-                }
-              >
-                {value || "—"}
-              </dd>
-            </div>
-          ))}
-        </dl>
+        <span aria-hidden="true">
+          <Avatar name={agent.shortName} code={agent.code} />
+        </span>
+        {drawer && <h2>{agent.shortName}</h2>}
         {agent.newHire && <span className="tag warn">{agent.newHire}</span>}
-      </div>
-      <div className="profile-actions">
-        <MarkCoached code={agent.code} today={view.today} name={agent.name} />
-        <button
-          type="button"
-          className="secondary small"
-          onClick={() =>
-            void copyText(() => copy(view.oneOnOne), "1:1 summary copied.")
-          }
-        >
-          Copy 1:1 summary
-        </button>
-        <Link className="primary small" to={coach("log")} onClick={leave}>
-          Log coaching
-        </Link>
-        <Link className="secondary small" to={coach("prep")} onClick={leave}>
-          Prep coaching
-        </Link>
-        <button
-          type="button"
-          className="secondary small"
-          onClick={() =>
-            open({
-              type: "note",
-              note: { date: view.today, body: "", tags: [] },
-            })
-          }
-        >
-          Add note
-        </button>
-        <button
-          type="button"
-          className="secondary small"
-          onClick={() => open({ type: "mpr" })}
-        >
-          MPR prep
-        </button>
-        <button
-          type="button"
-          className="secondary small"
-          onClick={() => open({ type: "escalation" })}
-        >
-          Draft escalation
-        </button>
-        {drawer && (
-          <Link
-            className="panel-link"
-            to={"/agent/" + encodeURIComponent(agent.code)}
-            onClick={leave}
-          >
-            Full profile <ArrowUpRight size={13} />
+        <div className="profile-actions">
+          <Link className="primary small" to={coach("log")} onClick={leave}>
+            Log coaching
           </Link>
-        )}
+          <Link className="secondary small" to={coach("prep")} onClick={leave}>
+            Prep coaching
+          </Link>
+          <button
+            type="button"
+            className="secondary small"
+            onClick={() =>
+              void copyText(() => copy(view.oneOnOne), "1:1 summary copied.")
+            }
+          >
+            Copy 1:1 summary
+          </button>
+          <Popover label={`More for ${agent.shortName}`} button="More">
+            {(close) => (
+              <MenuList
+                close={close}
+                items={[
+                  {
+                    label: "Mark coached",
+                    onSelect: () => open({ type: "coached" }),
+                  },
+                  {
+                    label: "Add note",
+                    onSelect: () =>
+                      open({
+                        type: "note",
+                        note: { date: view.today, body: "", tags: [] },
+                      }),
+                  },
+                  {
+                    label: "MPR prep",
+                    onSelect: () => open({ type: "mpr" }),
+                  },
+                  {
+                    label: "Draft escalation",
+                    onSelect: () => open({ type: "escalation" }),
+                  },
+                  ...(person && !person.departure
+                    ? [
+                        {
+                          label: "Pause",
+                          onSelect: () => open({ type: "pause" }),
+                        },
+                        ...(person.excused
+                          ? []
+                          : [
+                              {
+                                label: "Excuse from coaching",
+                                onSelect: () => open({ type: "excuse" }),
+                              },
+                            ]),
+                        {
+                          label: "Mark as left",
+                          danger: true,
+                          onSelect: () => open({ type: "leave" }),
+                        },
+                      ]
+                    : []),
+                ]}
+              />
+            )}
+          </Popover>
+          {drawer && (
+            <Link
+              className="panel-link"
+              to={"/agent/" + encodeURIComponent(agent.code)}
+              onClick={leave}
+            >
+              Full profile <ArrowUpRight size={13} />
+            </Link>
+          )}
+        </div>
       </div>
+      <dl>
+        {facts.map(([label, value]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd
+              title={
+                label === "Department" ? agent.departmentTooltip : undefined
+              }
+            >
+              {value}
+            </dd>
+          </div>
+        ))}
+      </dl>
     </section>
   );
 }
@@ -172,18 +203,14 @@ function Incidents({ view }: { view: Profile }) {
       title="Breaks & roaming"
       action={<span className="panel-note">{view.cycleLabel}</span>}
     >
-      {view.incidents.length ? (
-        <ul className="facts">
-          {view.incidents.map((row) => (
-            <li key={row.id}>
-              <p>{row.line}</p>
-              {row.disputed && <p className="quiet">{row.disputed}</p>}
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <Empty>No incidents recorded for this cycle.</Empty>
-      )}
+      <ul className="facts">
+        {view.incidents.map((row) => (
+          <li key={row.id}>
+            <p>{row.line}</p>
+            {row.disputed && <p className="quiet">{row.disputed}</p>}
+          </li>
+        ))}
+      </ul>
     </Section>
   );
 }
@@ -197,9 +224,21 @@ function Calendar({ view }: { view: Profile }) {
       action={<span className="panel-note">{view.cycleLabel}</span>}
     >
       <div className="panel-body">
-        <ol className="calendar-strip">
-          {view.calendar.map((cell) => (
-            <li key={cell.date}>
+        <ol className="calendar-month">
+          {["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"].map((name) => (
+            <li className="weekday" key={name} aria-hidden="true">
+              {name}
+            </li>
+          ))}
+          {view.calendar.map((cell, index) => (
+            <li
+              key={cell.date}
+              style={
+                index
+                  ? undefined
+                  : { gridColumnStart: new Date(cell.date).getUTCDay() + 1 }
+              }
+            >
               <button
                 type="button"
                 className={cell.planned ? "grid-cell is-planned" : "grid-cell"}
@@ -211,15 +250,19 @@ function Calendar({ view }: { view: Profile }) {
                 <span aria-hidden="true">
                   <HeatCell status={cell.status} />
                 </span>
-                {!!cell.incidents.length && (
-                  <i className="incident-marker" aria-hidden="true">
-                    !
-                  </i>
+                <small aria-hidden="true">{Number(cell.date.slice(8))}</small>
+                {cell.mark && (
+                  <b className="cell-text" aria-hidden="true">
+                    {cell.mark}
+                  </b>
                 )}
-                {!!cell.late && <i className="mark late" />}
-                {!!cell.missing && <i className="mark missing" />}
+                {!!cell.incidents.length && (
+                  <i className="incident-marker" aria-hidden="true" />
+                )}
+                {cell.correction && (
+                  <i className="correction-mark" aria-hidden="true" />
+                )}
               </button>
-              <small aria-hidden="true">{Number(cell.date.slice(8))}</small>
             </li>
           ))}
         </ol>
@@ -478,166 +521,213 @@ function Notes({
 function Details({ view, drawer }: { view: Profile; drawer: boolean }) {
   const [dialog, setDialog] = useState<Dialog>(null);
   const close = () => setDialog(null);
+  const [all, setAll] = useState(false);
+  const person = usePerson(view.agent.code);
   const trend = (key: "lateMinutes" | "missingMinutes" | "qa") =>
     view.trends.map((row) => ({ label: row.label, value: row[key] }));
+  const history = all ? view.discrepancies : view.discrepancies.slice(0, 8);
+  // A measure no one has a value for says nothing.
+  const scores = view.scorecard.filter(
+    (row) => row.value !== "—" || row.team !== "—",
+  );
+  const nothing = [
+    !view.flags.length && "open flags",
+    !view.incidents.length && "break or roaming violations",
+    !view.patterns.length && "repeating pattern",
+    !view.discrepancies.length && "discrepancies",
+  ].filter((text) => typeof text === "string");
   return (
     <div className={drawer ? "profile in-drawer" : "profile"}>
-      <Header view={view} drawer={drawer} open={setDialog} />
-      <PersonPanel code={view.agent.code} name={view.agent.shortName} />
-      {!!view.flags.length && (
-        <Section title="Open flags">
-          <ul className="flag-list">
-            {view.flags.map((flag) => (
-              <li key={flag.id}>
-                {flag.state === "explained" ? (
-                  <span className="tag">Explained</span>
-                ) : (
-                  <Severity level={flag.severity} />
-                )}
-                <div>
-                  <strong>
-                    {flag.href ? (
-                      <Link to={flag.href}>{flag.reason}</Link>
+      <Header
+        view={view}
+        drawer={drawer}
+        person={person.data}
+        open={setDialog}
+      />
+      <PersonPanel code={view.agent.code} result={person} />
+      <div className="profile-columns">
+        <div className="stack">
+          {!!view.flags.length && (
+            <Section title="Open flags">
+              <ul className="flag-list">
+                {view.flags.map((flag) => (
+                  <li key={flag.id}>
+                    {flag.state === "explained" ? (
+                      <span className="tag">Explained</span>
                     ) : (
-                      flag.reason
+                      <Severity level={flag.severity} />
                     )}
-                  </strong>
-                  <small>{flag.detail}</small>
-                  <Why code={view.agent.code} dates={flag.dates ?? []} />
+                    <div>
+                      <strong>
+                        {flag.href ? (
+                          <Link to={flag.href}>{flag.reason}</Link>
+                        ) : (
+                          flag.reason
+                        )}
+                      </strong>
+                      <small>{flag.detail}</small>
+                      <Why code={view.agent.code} dates={flag.dates ?? []} />
+                    </div>
+                    {flag.worked && (
+                      <WrongShift
+                        code={view.agent.code}
+                        name={view.agent.shortName}
+                        worked={flag.worked}
+                      />
+                    )}
+                    {flag.kind === "leaver" && (
+                      <LeaverAnswer
+                        code={view.agent.code}
+                        name={view.agent.shortName}
+                        since={flag.dates![0]}
+                      />
+                    )}
+                    {flag.state !== "explained" && (
+                      <ActionMenu
+                        target={flagTarget(flag, view.agent.shortName)}
+                        today={view.today}
+                      />
+                    )}
+                  </li>
+                ))}
+              </ul>
+            </Section>
+          )}
+          <Section
+            title="Cycle scorecard"
+            action={
+              <span className="panel-note">Against the team average</span>
+            }
+          >
+            <dl className="scorecard">
+              {scores.map((row) => (
+                <div key={row.key}>
+                  <dt>{row.label}</dt>
+                  <dd>
+                    <strong>{row.value}</strong>
+                    <small>Team {row.team}</small>
+                    {row.note && <small>{row.note}</small>}
+                  </dd>
                 </div>
-                {flag.worked && (
-                  <WrongShift
-                    code={view.agent.code}
-                    name={view.agent.shortName}
-                    worked={flag.worked}
-                  />
-                )}
-                {flag.kind === "leaver" && (
-                  <LeaverAnswer
-                    code={view.agent.code}
-                    name={view.agent.shortName}
-                    since={flag.dates![0]}
-                  />
-                )}
-                {flag.state !== "explained" && (
-                  <ActionMenu
-                    target={flagTarget(flag, view.agent.shortName)}
-                    today={view.today}
-                  />
-                )}
-              </li>
-            ))}
-          </ul>
-        </Section>
-      )}
-      <Section
-        title="Cycle scorecard"
-        action={<span className="panel-note">Against the team average</span>}
-      >
-        <dl className="scorecard">
-          {view.scorecard.map((row) => (
-            <div key={row.key}>
-              <dt>{row.label}</dt>
-              <dd>
-                <strong>{row.value}</strong>
-                <small>Team {row.team}</small>
-                {row.note && <small>{row.note}</small>}
-              </dd>
+              ))}
+            </dl>
+            <div className="panel-body">
+              <p>Lateness: {view.lateness.split}</p>
+              {!!view.lateness.ladder.length && (
+                <ul className="facts" aria-label="Lateness ladder">
+                  {view.lateness.ladder.map((row) => (
+                    <li key={row.range}>
+                      <p>
+                        {row.range}: {row.count} this cycle.
+                        {row.reached && ` Reached: ${row.reached}.`} {row.next}
+                      </p>
+                    </li>
+                  ))}
+                </ul>
+              )}
             </div>
-          ))}
-        </dl>
-        <div className="panel-body">
-          <p>Lateness: {view.lateness.split}</p>
-          {!!view.lateness.ladder.length && (
-            <ul className="facts" aria-label="Lateness ladder">
-              {view.lateness.ladder.map((row) => (
-                <li key={row.range}>
-                  <p>
-                    {row.range}: {row.count} this cycle.
-                    {row.reached && ` Reached: ${row.reached}.`} {row.next}
-                  </p>
-                </li>
-              ))}
-            </ul>
+          </Section>
+          <Calendar view={view} />
+          <Coaching view={view} />
+          {!!view.discrepancies.length && (
+            <Section
+              title="Discrepancy history"
+              action={
+                view.discrepancies.length > 8 && (
+                  <button
+                    type="button"
+                    className="panel-link"
+                    onClick={() => setAll(!all)}
+                  >
+                    {all
+                      ? "Show fewer"
+                      : `Show all ${view.discrepancies.length}`}
+                  </button>
+                )
+              }
+            >
+              <DataTable label="Discrepancy history">
+                <thead>
+                  <tr>
+                    <th>Date</th>
+                    <th>What</th>
+                    <th>State</th>
+                    <th>TL comment</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {history.map((row) => (
+                    <tr key={row.id}>
+                      <td className="nowrap">{shortDate(row.date)}</td>
+                      <td>
+                        {ruleNames[row.ruleId] ?? row.ruleId}
+                        {row.missing &&
+                          row.missing !== ruleNames[row.ruleId] && (
+                            <small className="quiet block">
+                              {itemText(row.ruleId, row.missing)}
+                            </small>
+                          )}
+                        {row.attendanceLabel?.includes(" · ") && (
+                          <small className="correction-note">
+                            {row.attendanceLabel}
+                          </small>
+                        )}
+                        <Why code={view.agent.code} dates={[row.date]} />
+                      </td>
+                      <td>{row.explanation ? "Explained" : row.state}</td>
+                      <td>{row.explanation || row.tlComment || "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </DataTable>
+            </Section>
           )}
         </div>
-      </Section>
-      <Calls key={view.agent.code} calls={view.calls} />
-      <Calendar view={view} />
-      <Incidents view={view} />
-      <Section title="Last 6 cycles">
-        <div className="trend-grid">
-          <BarSeries
-            title="Late time"
-            bars={trend("lateMinutes")}
-            format={duration}
-          />
-          <BarSeries
-            title="Missing time"
-            bars={trend("missingMinutes")}
-            format={duration}
-          />
-          {view.qa.connected || view.trends.some((row) => row.qa !== null) ? (
-            <BarSeries
-              title="QA average"
-              bars={trend("qa")}
-              format={(value) => value + "%"}
-              floor={60}
-            />
-          ) : (
-            <Empty>QA is not connected.</Empty>
+        <div className="stack">
+          <Calls key={view.agent.code} calls={view.calls} />
+          {!!view.incidents.length && <Incidents view={view} />}
+          <Section title="Last 6 cycles">
+            <div className="trend-grid">
+              <BarSeries
+                title="Late time"
+                bars={trend("lateMinutes")}
+                format={duration}
+              />
+              <BarSeries
+                title="Missing time"
+                bars={trend("missingMinutes")}
+                format={duration}
+              />
+              {view.qa.connected ||
+              view.trends.some((row) => row.qa !== null) ? (
+                <BarSeries
+                  title="QA average"
+                  bars={trend("qa")}
+                  format={(value) => value + "%"}
+                  floor={60}
+                />
+              ) : (
+                <Empty>QA is not connected.</Empty>
+              )}
+            </div>
+          </Section>
+          {!!view.patterns.length && (
+            <Section title="Patterns">
+              <ul className="facts">
+                {view.patterns.map((text) => (
+                  <li key={text}>{text}</li>
+                ))}
+              </ul>
+            </Section>
+          )}
+          <Notes view={view} open={setDialog} />
+          {!!nothing.length && (
+            <p className="quiet profile-nothing">
+              Nothing recorded: {nothing.join(", ")}.
+            </p>
           )}
         </div>
-      </Section>
-      <Section title="Patterns">
-        {view.patterns.length ? (
-          <ul className="facts">
-            {view.patterns.map((text) => (
-              <li key={text}>{text}</li>
-            ))}
-          </ul>
-        ) : (
-          <Empty>No repeating pattern in the recorded days.</Empty>
-        )}
-      </Section>
-      <Coaching view={view} />
-      <Notes view={view} open={setDialog} />
-      <Section title="Discrepancy history">
-        {view.discrepancies.length ? (
-          <DataTable label="Discrepancy history">
-            <thead>
-              <tr>
-                <th>Date</th>
-                <th>Type</th>
-                <th>Missing</th>
-                <th>State</th>
-                <th>TL comment</th>
-              </tr>
-            </thead>
-            <tbody>
-              {view.discrepancies.map((row) => (
-                <tr key={row.id}>
-                  <td className="mono nowrap">{fullDate(row.date)}</td>
-                  <td>{ruleNames[row.ruleId] ?? row.ruleId}</td>
-                  <td>
-                    {row.missing || "—"}
-                    <Why code={view.agent.code} dates={[row.date]} />
-                    {row.attendanceLabel && (
-                      <small className="correction-note">
-                        {row.attendanceLabel}
-                      </small>
-                    )}
-                  </td>
-                  <td>{row.explanation ? "Explained" : row.state}</td>
-                  <td>{row.explanation || row.tlComment || "—"}</td>
-                </tr>
-              ))}
-            </tbody>
-          </DataTable>
-        ) : (
-          <Empty>No discrepancies recorded.</Empty>
-        )}
-      </Section>
+      </div>
       {!!view.dismissed.length && (
         <details className="panel dismissed">
           <summary>Dismissed flags ({view.dismissed.length})</summary>
@@ -656,6 +746,31 @@ function Details({ view, drawer }: { view: Profile; drawer: boolean }) {
       )}
       {dialog?.type === "note" && (
         <NoteDialog code={view.agent.code} note={dialog.note} close={close} />
+      )}
+      {dialog?.type === "coached" && (
+        <MarkDialog code={view.agent.code} today={view.today} close={close} />
+      )}
+      {dialog?.type === "leave" && (
+        <LeaveDialog
+          code={view.agent.code}
+          name={view.agent.shortName}
+          close={close}
+        />
+      )}
+      {dialog?.type === "pause" && (
+        <PauseDialog
+          code={view.agent.code}
+          name={view.agent.shortName}
+          today={view.today}
+          close={close}
+        />
+      )}
+      {dialog?.type === "excuse" && (
+        <ExcuseDialog
+          code={view.agent.code}
+          name={view.agent.shortName}
+          close={close}
+        />
       )}
       {dialog?.type === "dismiss" && (
         <DismissDialog
@@ -721,7 +836,7 @@ function AgentProfile({ code, drawer }: { code: string; drawer: boolean }) {
 }
 
 function PageTitle({ view }: { view: Profile }) {
-  useHead(view.agent.firstName || view.agent.code);
+  useHead(view.agent.shortName || view.agent.code);
   return null;
 }
 

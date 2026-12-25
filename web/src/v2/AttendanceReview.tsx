@@ -9,7 +9,7 @@ export function MissingAgentActions({ code }: { code: string }) {
   const [left, setLeft] = useState(false);
   const { save, busy, error } = useSave();
   return (
-    <div>
+    <div className="button-row">
       {error && <ErrorNotice>{error}</ErrorNotice>}
       <button
         type="button"

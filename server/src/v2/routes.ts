@@ -70,7 +70,12 @@ import { labelOf } from "../parse/normalize.js";
 import { refreshAttendanceRules } from "../rules/index.js";
 import { dayFacts, waiverLabels } from "./facts.js";
 
-export function v2Routes(db: Db, config: Config, today: () => string) {
+export function v2Routes(
+  db: Db,
+  config: Config,
+  today: () => string,
+  now: () => Date,
+) {
   const router = Router();
   router.use(actionRoutes(db, config, today));
   router.use(peopleRoutes(db, config, today));
@@ -415,7 +420,16 @@ export function v2Routes(db: Db, config: Config, today: () => string) {
       const data = current();
       const { read, changes } = syncSummary(db);
       res.json({
-        ...homeView(data),
+        ...homeView(
+          data,
+          dashboardData(db, config, today(), data.prior.from),
+          new Intl.DateTimeFormat("en-GB", {
+            timeZone: config.timezone,
+            hour: "2-digit",
+            minute: "2-digit",
+            hourCycle: "h23",
+          }).format(now()),
+        ),
         closing: closingCard(db, config, data),
         sinceLast: changes ?? null,
         readLine: read ? readLine(read) : null,

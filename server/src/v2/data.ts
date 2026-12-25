@@ -124,6 +124,12 @@ function groupByCode<T extends { code: string }>(rows: T[]) {
   return (code: string) => groups.get(code) ?? [];
 }
 
+/** The agreed step in one line, with dates written the way the app writes them. */
+export const agreedText = (step: string) =>
+  /[\p{L}\p{N}]/u.test(step)
+    ? `Agreed: ${step.replace(/\d{4}-\d\d-\d\d/g, (date) => shortDate(date))}`
+    : "No next step written down";
+
 export function dashboardData(
   db: Db,
   config: Config,
@@ -323,7 +329,7 @@ export function dashboardData(
           return {
             key: "followup-" + row.id,
             date: row.date,
-            detail: `Agreed: ${from.next_step}`,
+            detail: agreedText(from.next_step),
           };
         }),
       ...notes
@@ -335,7 +341,7 @@ export function dashboardData(
           key: "note-followup-" + note.id,
           date: note.followUpDate!,
           detail: note.nextStep
-            ? `Agreed: ${note.nextStep}`
+            ? agreedText(note.nextStep)
             : "From an earlier note",
         })),
     ];
@@ -586,13 +592,15 @@ export function dashboardData(
             .filter((date) => /^\d{4}-\d{2}-\d{2}$/.test(date)),
         ),
       ];
+      // A follow-up is about its due date, not about that day's attendance.
       const provenance = days
         .filter(
           (day) =>
+            !flag.kind.includes("followup") &&
             (day.correction || day.effective?.halfLeave) &&
             flag.facts.some((fact) => fact.startsWith(day.date)),
         )
-        .map((day) => `${day.date}: ${attendanceLabel(day)}`);
+        .map((day) => `${shortDate(day.date)}: ${attendanceLabel(day)}`);
       if (provenance.length) flag.detail += " · " + provenance.join(" · ");
     }
 
