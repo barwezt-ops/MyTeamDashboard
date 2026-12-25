@@ -12,6 +12,7 @@ import { BulkActions } from "../v2/Review";
 import { useState } from "react";
 import type { Changes } from "../../../server/src/db/comfort";
 import { SinceLastPaste } from "../v2/Comfort";
+import { RosterHold } from "../v2/RosterHold";
 import { Link, useNavigate } from "react-router-dom";
 import { Star } from "lucide-react";
 import type { HomeView } from "../../../server/src/v2/home";
@@ -737,6 +738,7 @@ export function Home() {
     );
   return (
     <>
+      <RosterHold />
       <Urgent view={view} />
       <FirstRow view={view} />
       <SoFar view={view} />

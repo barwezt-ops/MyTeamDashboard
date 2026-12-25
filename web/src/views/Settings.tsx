@@ -30,6 +30,7 @@ import { ActivityLog, ReasonSettings } from "../v2/Review";
 import { ChecklistSettings } from "../v2/People";
 import { FollowupSettings } from "../v2/WfmFollowup";
 import { ComfortSettings } from "../v2/Comfort";
+import { RosterHold } from "../v2/RosterHold";
 
 function result(run: SyncRun | null | undefined) {
   if (run?.ok === true)
@@ -187,6 +188,7 @@ export function Settings({
         </span>
       </div>
       <div className="stack" id="sources" hidden={tab !== "sources"}>
+        <RosterHold />
         {!!data.mtdMismatch?.length && (
           <div className="mismatch" role="status">
             <strong>{mtdMismatch(data.mtdMismatch.length)}</strong>

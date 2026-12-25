@@ -207,3 +207,5 @@ CREATE TABLE IF NOT EXISTS followup_preferences (id INTEGER PRIMARY KEY CHECK(id
 CREATE TABLE IF NOT EXISTS finished_changes (id INTEGER PRIMARY KEY CHECK(id=1), value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS comfort_preferences (id INTEGER PRIMARY KEY CHECK(id=1), value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS sync_changes (id INTEGER PRIMARY KEY CHECK(id=1), value TEXT NOT NULL);
+-- A roster update refused because too many people vanished, until the owner answers.
+CREATE TABLE IF NOT EXISTS roster_hold (id INTEGER PRIMARY KEY CHECK(id=1), value TEXT NOT NULL);
