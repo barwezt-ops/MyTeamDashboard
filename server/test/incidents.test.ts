@@ -231,7 +231,7 @@ it("counted uncascaded URGENT appears, clears on cascade/exclusion, and supports
       flag.kind.startsWith("cascade-"),
     )!;
     expect(flag.severity).toBe("URGENT");
-    expect(flag.reason).toBe("Cascade to agent");
+    expect(flag.reason).toBe("Roaming violation not cascaded yet");
     expect(flag.detail).toBe("24 Nov · roaming at 6:19 PM · Verbal Warning");
     db.prepare("INSERT INTO flag_dismissals VALUES(?,?,?,?)").run(
       flag.id,
@@ -588,7 +588,7 @@ it("keeps negated cascade reminders active without retaining the feedback text",
     feedback_text: "",
   });
   expect(incidentCandidates(rows, settingsSchema.parse({}))[0]).toMatchObject({
-    reason: "Cascade to agent",
+    reason: "Roaming violation not cascaded yet",
     detail: "24 Nov · roaming at 6:19 PM · Verbal Warning · Pending",
     severity: "URGENT",
   });

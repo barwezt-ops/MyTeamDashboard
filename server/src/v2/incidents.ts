@@ -277,11 +277,12 @@ export function incidentCandidates(
       kind: "cascade-" + row.kind + "-" + row.id,
       severity: "URGENT",
       action: "Review",
-      reason: "Cascade to agent",
+      reason: `${row.kind === "breaks" ? "Break" : "Roaming"} violation not cascaded yet`,
       detail: incidentLine(row, settings).replace(
         / · Not cascaded(?= ·|$)/,
         "",
       ),
+      clause: `has a ${row.kind === "breaks" ? "break" : "roaming"} violation from ${shortDate(row.date)} not cascaded yet`,
       facts: [incidentEvidenceId(row)],
     }));
   const kinds = new Set(

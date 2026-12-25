@@ -64,6 +64,21 @@ const absent: FakeDay = {
 const list = (db: ReturnType<typeof openDb>, on = today) =>
   wfmRequests(db, config, on);
 
+it("lists requests that still need a chase before finished ones", () => {
+  const older = { ...absent, date: "2026-11-22" };
+  const db = setup([older, absent]);
+  try {
+    expect(list(db)).toHaveLength(2);
+    load(db, [older, { ...absent, status: "Annual" }], today);
+    expect(list(db).map((row) => [row.date, row.state])).toEqual([
+      ["2026-11-22", "Waiting"],
+      ["2026-11-23", "Done"],
+    ]);
+  } finally {
+    db.close();
+  }
+});
+
 it("lists a TL comment as waiting, counts the days and closes itself when the sheet matches", () => {
   const db = setup([absent]);
   try {

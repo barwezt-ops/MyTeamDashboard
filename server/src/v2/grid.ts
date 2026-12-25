@@ -2,7 +2,14 @@
 import { incidentLine } from "./incidents.js";
 import { absenceCounts } from "./absences.js";
 import type { DashboardData, V2Agent } from "./data.js";
-import { isLate, isMissing, sum, waiverLabels } from "./facts.js";
+import {
+  isLate,
+  isMissing,
+  sum,
+  waiverLabels,
+  type DayFacts,
+} from "./facts.js";
+import type { Status } from "../api/dto.js";
 import { heatStatus } from "./heat.js";
 import { reportDay } from "./home.js";
 import { noLine } from "./queues.js";
@@ -79,6 +86,29 @@ export function dayText(
   ];
 }
 
+/**
+ * The few characters written on a day: late or missing minutes, or a letter for
+ * leave. Hover, focus and the day panel give the full wording.
+ */
+export function dayMark(
+  facts: DayFacts | null,
+  planned: Status | null,
+): string {
+  const letter = (status: Status | null) =>
+    !status
+      ? ""
+      : status.includes("Half")
+        ? "½"
+        : ({ PTO: "AL", Sick: "S", Casual: "C", UPL: "U", Absent: "A" }[
+            status as string
+          ] ?? "");
+  if (!facts) return letter(planned);
+  const colour = heatStatus(facts, planned);
+  if (colour === "Late") return String(Math.round(facts.late!));
+  if (colour === "Missing") return String(Math.round(facts.missing!));
+  return letter(facts.status) || (facts.breakExceeded ? "B" : "");
+}
+
 export function gridCells(
   agent: V2Agent,
   today: string,
@@ -94,6 +124,10 @@ export function gridCells(
       !day.attendance && day.date < today
         ? null
         : heatStatus(day.attendance, day.schedule?.status ?? null),
+    mark:
+      !day.attendance && day.date < today
+        ? ""
+        : dayMark(day.attendance ?? null, day.schedule?.status ?? null),
     // Planned days that have not been reported are drawn as outlines.
     planned: !day.attendance && day.date >= today,
     late: day.attendance?.late || null,

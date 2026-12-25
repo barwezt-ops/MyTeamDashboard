@@ -410,6 +410,7 @@ export function createSync(
       usesPaste &&
       config.sources.attendance.enabled &&
       attendancePasteStale(db, now()),
+    now,
     today,
     window,
     get active() {

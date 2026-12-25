@@ -1,7 +1,9 @@
 import { afterAll, describe, expect, it } from "vitest";
 import { openDb } from "../src/db/db.js";
-import { dashboardData } from "../src/v2/data.js";
-import { counts, homeView } from "../src/v2/home.js";
+import { agreedText, dashboardData } from "../src/v2/data.js";
+import { dayMark } from "../src/v2/grid.js";
+import { itemText } from "../../web/src/v2/ruleNames.js";
+import { counts, cycleSoFar, homeView } from "../src/v2/home.js";
 import { heatStatus } from "../src/v2/heat.js";
 import { queuesFor } from "../src/v2/queues.js";
 import { clockTime, shortName } from "../src/v2/templates.js";
@@ -198,7 +200,14 @@ it("applies the owner's perfect attendance rule", () => {
 it("colours days with a text status and short names", () => {
   const facts = data.agents[0].calendar[4].attendance!;
   expect(heatStatus(facts, "Scheduled")).toBe("Late");
-  expect(heatStatus({ ...facts, missing: 3 }, null)).toBe("Missing");
+  // Being late already explains the same minutes missing; more than that is its own problem.
+  expect(heatStatus({ ...facts, missing: facts.late }, null)).toBe("Late");
+  expect(heatStatus({ ...facts, missing: facts.late! + 1 }, null)).toBe(
+    "Missing",
+  );
+  expect(heatStatus({ ...facts, late: null, missing: 3 }, null)).toBe(
+    "Missing",
+  );
   expect(heatStatus(null, "Scheduled")).toBe("Scheduled");
   expect(heatStatus(null, "PTO")).toBe("Leave / sick");
   expect(heatStatus(null, "Unknown")).toBeNull();
@@ -208,6 +217,63 @@ it("colours days with a text status and short names", () => {
   expect(shortName({ fullName: "Avery", firstName: "" })).toBe("Avery");
   expect(clockTime("00:05")).toBe("12:05 AM");
   expect(clockTime("16:01")).toBe("4:01 PM");
+});
+
+it("drops the shift deadline once the shift has started", () => {
+  expect(homeView(data, undefined, "15:44").summary).toContain(
+    "before the 3:45 rush",
+  );
+  expect(homeView(data, undefined, "23:59").summary).toContain(
+    "Two people need you today.",
+  );
+});
+
+it("sums the cycle so far next to the same days of the last one", () => {
+  const previous = dashboardData(db, config, TEAM_TODAY, data.prior.from);
+  const soFar = cycleSoFar(data, previous)!;
+  const late = data.agents
+    .filter((agent) => agent.active)
+    .flatMap((agent) => agent.calendar.flatMap((day) => day.attendance ?? []))
+    .filter((day) => day.late).length;
+  expect(soFar.through).toBe("2026-11-25");
+  expect(soFar.items.map((item) => item.key)).toEqual([
+    "late",
+    "missing",
+    "absent",
+    "breaks",
+  ]);
+  expect(soFar.items[0].value).toBe(String(late));
+  expect(cycleSoFar(data)!.items[0].change).toBe("no earlier cycle to compare");
+});
+
+it("groups what is urgent by person", () => {
+  expect(view.urgent.people.map((person) => person.name)).toEqual([
+    "Avery S.",
+    "Jordan B.",
+  ]);
+  expect(view.urgent.people[0].about.join()).toContain("4 lateness incidents");
+});
+
+it("writes the reason for a colour inside the day", () => {
+  const facts = data.agents[0].calendar[4].attendance!;
+  expect(dayMark(facts, "Scheduled")).toBe(String(Math.round(facts.late!)));
+  expect(dayMark(null, "PTO")).toBe("AL");
+  expect(dayMark(null, "Scheduled")).toBe("");
+});
+
+it("writes review items and agreed steps in plain words", () => {
+  expect(itemText("D4", "01:04:00")).toBe("1h 4m missing");
+  expect(itemText("D2", "Schedule shows 15:45, attendance shows PTO")).toBe(
+    "Planned 3:45 PM, recorded as annual leave",
+  );
+  expect(itemText("D7", "Confirm return (was Sick yesterday)")).toBe(
+    "Confirm the return from sick leave",
+  );
+  expect(itemText("D1", "Not in your paste since 2026-11-24")).toBe(
+    "Not in your paste since 24 Nov",
+  );
+  expect(agreedText("Review on 2026-11-24")).toBe("Agreed: Review on 24 Nov");
+  expect(agreedText("—")).toBe("No next step written down");
 });
 
 it("describes source freshness in one line", () => {
@@ -228,6 +294,8 @@ it("describes source freshness in one line", () => {
   expect(freshness(status, now)).toEqual({
     tone: "good",
     text: "Attendance & MTD through 25 Nov · QA synced 2h ago",
+    headline: "Results through 25 Nov",
+    parts: ["Attendance & MTD through 25 Nov", "QA synced 2h ago"],
   });
   expect(
     freshness({ ...status, attendanceThrough: "2026-11-23" }, now).tone,
