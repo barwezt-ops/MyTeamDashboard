@@ -488,6 +488,22 @@ describe("patterns and agreed steps", () => {
       "Late 4 of the last 5 Sundays.",
       "Missing time twice right after an OFF day this cycle.",
     ]);
+    // Late on three weekdays or more is one habit, not three items.
+    const daily = [...Array(21)].map((_, i) =>
+      day(`2026-11-${String(i + 1).padStart(2, "0")}`, {
+        late: [1, 2, 4].includes(
+          new Date(Date.UTC(2026, 10, i + 1)).getUTCDay(),
+        )
+          ? 5
+          : 0,
+      }),
+    );
+    expect(findPatterns(daily, [], () => false)).toMatchObject([
+      {
+        id: "late-most-days",
+        text: "Late 9 of the last 9 Mondays, Tuesdays and Thursdays.",
+      },
+    ]);
     // Days off do not break a run of exceeded breaks.
     expect(
       findPatterns(

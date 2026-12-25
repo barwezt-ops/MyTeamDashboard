@@ -37,6 +37,8 @@ export function parseMaster(rows: string[][], config: Config, today: string) {
   );
   const seen = new Set<string>();
   const agents: Agent[] = [];
+  /** Codes the tab still lists, but under somebody else. */
+  const elsewhere = new Map<string, { dtl: string; tl: string }>();
   const own = labelOf(config.me.rosterName);
   const cover = new Set(config.me.alsoCover.map(labelOf));
   let dropped = 0;
@@ -55,7 +57,10 @@ export function parseMaster(rows: string[][], config: Config, today: string) {
       : leads.some((lead) => cover.has(lead))
         ? "covered"
         : null;
-    if (!ownerGroup) continue;
+    if (!ownerGroup) {
+      elsewhere.set(code, { dtl: raw.dtl, tl: raw.tl });
+      continue;
+    }
     const lastWorkingDay = parseDate(raw.lastWorkingDay, {
       dateOrder: config.dateOrder,
     });
@@ -76,5 +81,5 @@ export function parseMaster(rows: string[][], config: Config, today: string) {
     });
   }
   if (dropped) warnings.push("DUPLICATE_CODES_DROPPED:" + dropped);
-  return { agents, warnings };
+  return { agents, warnings, elsewhere };
 }

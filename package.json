@@ -22,6 +22,7 @@
     "smoke": "playwright test --workers=1",
     "backup": "tsx server/src/cli.ts backup",
     "restore": "tsx server/src/cli.ts restore",
+    "kpi-rules": "tsx server/src/cli.ts kpi-rules",
     "sync": "tsx server/src/cli.ts sync",
     "test-link": "tsx server/src/cli.ts test-link",
     "google-login": "tsx server/src/cli.ts google-login",

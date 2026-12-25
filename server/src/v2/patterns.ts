@@ -26,17 +26,30 @@ export function findPatterns(
 ): Pattern[] {
   const patterns: Pattern[] = [];
   const worked = days.filter((day) => day.status === "Present" || isLate(day));
+  const lateDays: { day: string; hits: DayFacts[]; recent: number }[] = [];
   for (let w = 0; w < 7; w++) {
     const recent = worked.filter((day) => weekday(day.date) === w).slice(-5);
     const hits = recent.filter(isLate);
     // Show a weekday only when lateness was recorded on most recent ones.
     if (hits.length >= 3 && hits.length * 2 > recent.length)
-      patterns.push({
-        id: "late-" + weekdays[w].toLowerCase(),
-        text: `Late ${hits.length} of the last ${recent.length} ${weekdays[w]}s.`,
-        facts: hits.map((day) => day.date),
-      });
+      lateDays.push({ day: weekdays[w], hits, recent: recent.length });
   }
+  // Late on most days of the week is one habit, not one item for each weekday.
+  if (lateDays.length >= 3) {
+    const hits = lateDays.flatMap((row) => row.hits);
+    const names = lateDays.map((row) => row.day + "s");
+    patterns.push({
+      id: "late-most-days",
+      text: `Late ${hits.length} of the last ${lateDays.reduce((sum, row) => sum + row.recent, 0)} ${names.slice(0, -1).join(", ")} and ${names.at(-1)}.`,
+      facts: hits.map((day) => day.date).sort(),
+    });
+  } else
+    for (const { day, hits, recent } of lateDays)
+      patterns.push({
+        id: "late-" + day.toLowerCase(),
+        text: `Late ${hits.length} of the last ${recent} ${day}s.`,
+        facts: hits.map((row) => row.date),
+      });
   const afterOff = cycle.filter(
     (day) => isMissing(day) && isOff(plusDays(day.date, -1)),
   );

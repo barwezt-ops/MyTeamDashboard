@@ -25,7 +25,8 @@ import { parseSchedule, type Window } from "../parse/schedule.js";
 import { parseAttendance } from "../parse/attendance.js";
 import { runRules } from "../rules/index.js";
 import { jobRunner } from "./runJob.js";
-import { rosterChanges } from "./syncRoster.js";
+import { RosterDrop, rosterChanges } from "./syncRoster.js";
+import { clearHold, holdRoster, rosterHold } from "../db/rosterHold.js";
 import { handAgentsOf } from "../db/people.js";
 import { replaceSchedule } from "./syncSchedule.js";
 import {
@@ -95,9 +96,10 @@ export function createSync(
   const roster = (date: string) =>
     runner.runStep("roster", async () => {
       const { rows, archive } = await load("master");
-      const { agents, warnings } = parseMaster(rows, config, date);
+      const { agents, warnings, elsewhere } = parseMaster(rows, config, date);
       const week = plusDays(date, -weekday(date));
-      db.transaction(() => {
+      const hold = rosterHold(db);
+      const apply = db.transaction(() => {
         // Compare source roster state before any owner departure can apply.
         // An agent added by hand is not "missing" before the tab lists them.
         const hand = handAgentsOf(db);
@@ -108,7 +110,10 @@ export function createSync(
               hand.get(agent.code)?.merged !== 0 || listed.has(agent.code),
           ),
           agents,
+          elsewhere,
+          new Set(hold?.approved ? hold.codes : []),
         );
+        clearHold(db);
         const merge = db.prepare(
           "UPDATE owner_agents SET merged=1 WHERE code=?",
         );
@@ -126,7 +131,15 @@ export function createSync(
         );
         for (const event of updates.events) insert.run({ ...event, date });
         archive?.();
-      })();
+      });
+      try {
+        apply();
+      } catch (error) {
+        // Nothing was changed. Keep who is missing so the owner can confirm.
+        if (error instanceof RosterDrop)
+          holdRoster(db, error.codes, error.total, now().toISOString());
+        throw error;
+      }
       return { rowsRead: rows.length, rowsKept: agents.length, warnings };
     });
   const schedule = (range: Window) =>

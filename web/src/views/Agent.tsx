@@ -13,6 +13,8 @@ import { WrongShift } from "../v2/WrongShift";
 import { ActionMenu, flagTarget } from "../v2/ActionMenu";
 import { itemText, ruleNames } from "../v2/ruleNames";
 import { Calls } from "../v2/Calls";
+import { KpiPanel } from "../v2/KpiStanding";
+import type { AgentKpi } from "../../../server/src/v2/kpi";
 import { MarkDialog, UndoCoaching } from "../v2/coachingOutside";
 import {
   useCallback,
@@ -52,7 +54,10 @@ import {
 import { CycleSelect, LoadError, Skeleton, useCopy } from "../v2/parts";
 import { copy } from "../v2/copy";
 
-type Profile = ProfileView & { cycles: { from: string; to: string }[] };
+type Profile = ProfileView & {
+  cycles: { from: string; to: string }[];
+  kpi: AgentKpi | null;
+};
 type Dialog =
   | { type: "note"; note: NoteDraft }
   | { type: "dismiss"; flag: Profile["flags"][number] }
@@ -684,6 +689,7 @@ function Details({ view, drawer }: { view: Profile; drawer: boolean }) {
           )}
         </div>
         <div className="stack">
+          {view.kpi && <KpiPanel kpi={view.kpi} />}
           <Calls key={view.agent.code} calls={view.calls} />
           {!!view.incidents.length && <Incidents view={view} />}
           <Section title="Last 6 cycles">
