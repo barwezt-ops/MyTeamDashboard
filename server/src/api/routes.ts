@@ -1,5 +1,6 @@
 import { readSettings } from "../v2/settings.js";
 import { v2Routes } from "../v2/routes.js";
+import { stillCurrent } from "../v2/actions.js";
 import { Router } from "express";
 import { z } from "zod";
 import type { Db } from "../db/db.js";
@@ -66,6 +67,8 @@ const filters = z.strictObject({
   to: day.optional(),
   code: code.optional(),
   q: z.string().trim().optional(),
+  /** Leaves out finished cycles and people who left. */
+  current: z.literal("1").optional(),
   ids: z
     .string()
     .transform((value) => value.split(","))
@@ -144,6 +147,9 @@ export function createRoutes(db: Db, config: Config, sync: SyncService) {
       sync.today(),
     );
     const ids = query.ids ? new Set(query.ids) : null;
+    const listed = query.current
+      ? stillCurrent(db, config, sync.today())
+      : () => true;
     const q = query.q?.toLowerCase();
     return rows.filter(
       (row) =>
@@ -153,6 +159,7 @@ export function createRoutes(db: Db, config: Config, sync: SyncService) {
             ? !row.explanation
             : true) &&
         (!ids || ids.has(row.id)) &&
+        listed(row) &&
         (!q || (row.firstName + " " + row.code).toLowerCase().includes(q)),
     );
   }
