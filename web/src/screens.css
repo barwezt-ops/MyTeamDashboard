@@ -2638,3 +2638,172 @@ td.mono {
     font-size: 11px;
   }
 }
+
+/* KPI standing, payroll check and monthly reviews */
+.kpi-bad {
+  color: var(--bad);
+}
+.kpi-warn {
+  color: var(--warn-text);
+}
+.kpi-fact small,
+.kpi-panel small {
+  display: block;
+  margin-top: 2px;
+  font-size: 11.5px;
+  color: var(--muted);
+}
+.kpi-fact small.kpi-warn {
+  color: var(--warn-text);
+}
+.level-filter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.level-filter .chip {
+  border: 1px solid var(--line);
+  cursor: pointer;
+  min-height: 32px;
+}
+.level-filter .chip[aria-pressed="true"] {
+  background: var(--good-bg);
+  color: var(--good);
+  border-color: currentColor;
+}
+.kpi-notes {
+  padding-top: 12px;
+  border-top: 1px solid var(--line-soft);
+  font-size: 12px;
+}
+.kpi-notes p {
+  margin: 0 0 4px;
+}
+.kpi-panel dl {
+  margin: 0;
+  padding: 0 18px 14px;
+}
+.kpi-panel dl > div {
+  display: grid;
+  grid-template-columns: 84px minmax(0, 1fr);
+  gap: 12px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line-soft);
+}
+.kpi-panel dt {
+  color: var(--muted);
+  font-size: 12px;
+}
+.kpi-panel dd {
+  margin: 0;
+}
+.kpi-panel dd strong {
+  font-weight: 600;
+}
+.home-kpi-risk .risk-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.home-kpi-risk .facts p {
+  margin: 2px 0 0 32px;
+  font-size: 12px;
+}
+.roster-hold {
+  align-items: flex-start;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 0;
+  padding: 14px 18px;
+}
+.roster-hold > div {
+  flex: 1 1 320px;
+  min-width: 0;
+}
+.roster-hold p {
+  margin: 4px 0 0;
+  color: var(--text);
+}
+.roster-hold > button {
+  flex: none;
+}
+.field-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+.kpi-rule {
+  display: grid;
+  gap: 16px;
+  min-width: 0;
+  margin: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+}
+.kpi-rule legend {
+  padding: 0 6px;
+  font-weight: 600;
+}
+.kpi-rule > button,
+.kpi-list > button,
+.kpi-row > button {
+  justify-self: start;
+}
+.kpi-list {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+.kpi-list h3 {
+  margin: 0;
+}
+.kpi-row {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr)) auto;
+  gap: 8px;
+  align-items: end;
+}
+.kpi-conflicts {
+  margin: 0 18px 12px;
+}
+.kpi-conflicts ul {
+  margin: 4px 0 0;
+  padding-left: 18px;
+}
+.command-dialog:has(.mpr-form) {
+  width: min(760px, calc(100% - 32px));
+}
+.mpr-preview {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 12px;
+  min-width: 0;
+}
+.mpr-preview p {
+  margin: 0 0 8px;
+  overflow-wrap: anywhere;
+}
+.mpr-preview table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+}
+.mpr-preview :is(th, td) {
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.mpr-preview th {
+  background: var(--surface-2);
+  color: var(--text);
+}
+@media (max-width: 767px) {
+  .kpi-row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+}

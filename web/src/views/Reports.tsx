@@ -208,7 +208,17 @@ function MprActions({ code, cycle }: { code: string; cycle: string }) {
 function Mpr({ data }: { data: ReportsData }) {
   const [code, setCode] = useState("");
   return (
-    <Section title="MPR prep">
+    <Section
+      title="MPR prep"
+      action={
+        <Link
+          className="panel-link"
+          to={"/kpi?view=mpr&cycle=" + data.cycle.from}
+        >
+          MPR emails →
+        </Link>
+      }
+    >
       <div className="panel-body">
         <div className="toolbar">
           <label>

@@ -30,6 +30,7 @@ import { ActivityLog, ReasonSettings } from "../v2/Review";
 import { ChecklistSettings } from "../v2/People";
 import { FollowupSettings } from "../v2/WfmFollowup";
 import { ComfortSettings } from "../v2/Comfort";
+import { KpiSettings } from "../v2/KpiSettings";
 import { RosterHold } from "../v2/RosterHold";
 
 function result(run: SyncRun | null | undefined) {
@@ -78,6 +79,7 @@ const homes: Record<string, SettingsTab> = {
   "#call-targets": "rules",
   "#cycle": "rules",
   "#staffing": "rules",
+  "#kpi-rules": "rules",
   "#excluded-final-statuses": "attendance",
   "#departments": "attendance",
   "#status-labels": "attendance",
@@ -409,6 +411,7 @@ export function Settings({
         />
       </div>
       <div className="stack" hidden={tab !== "rules"}>
+        <KpiSettings />
         <ComfortSettings />
       </div>
       <div className="stack" hidden={tab !== "attendance"}>
