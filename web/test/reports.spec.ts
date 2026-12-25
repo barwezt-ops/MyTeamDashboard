@@ -43,7 +43,7 @@ test("reports: end of day, summary, MPR prep and roster changes", async ({
     const [item] = await navigator.clipboard.read();
     return (await item.getType("text/html")).text();
   });
-  expect(pasted).toMatch(/background-color:\s*(#16365c|rgb\(22, 54, 92\))/);
+  expect(pasted).toMatch(/background-color:\s*(#0b5394|rgb\(11, 83, 148\))/);
   expect(pasted).toMatch(/border:\s*1px solid/);
   expect(pasted).toContain("TL Comment");
 

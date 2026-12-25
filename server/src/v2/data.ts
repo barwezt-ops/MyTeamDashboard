@@ -2,6 +2,15 @@
 // owner's team only.
 import { statusLabels } from "../db/statusLabels.js";
 import { statusMapView } from "./statusMap.js";
+import {
+  checklistOf,
+  departuresOf,
+  excusedIn,
+  handAgentsOf,
+  pauseOn,
+  pausesOf,
+  wfmLeft,
+} from "../db/people.js";
 import { overridesOf } from "../db/overrides.js";
 import { wfmFacts } from "./wfmFacts.js";
 import { readCallDays } from "./callSource.js";
@@ -27,7 +36,9 @@ import {
 import { dayFacts, isLate, isMissing, sum, type DayFacts } from "./facts.js";
 import {
   candidateFlags,
+  flagId,
   openFlags,
+  type Flag,
   sortFlags,
   type Dismissal,
   type DueFollowUp,
@@ -37,6 +48,7 @@ import { breakStreak, findPatterns } from "./patterns.js";
 import { plannedDay, type LineHistory } from "./sources.js";
 import { readIncidents, incidentCandidates } from "./incidents.js";
 import { readSettings } from "./settings.js";
+import { shortDate } from "./templates.js";
 import { attendanceLabel } from "../db/corrections.js";
 
 export type CoachingRow = {
@@ -164,6 +176,15 @@ export function dashboardData(
     today,
   );
   const overrides = overridesOf(db, cycle.from, cycle.to);
+  const departures = departuresOf(db);
+  const pauses = pausesOf(db);
+  const excusedNow = excusedIn(db, cycle.from);
+  const hand = handAgentsOf(db);
+  const answered = new Set(
+    all<{ id: string }>(
+      "SELECT id FROM item_actions WHERE id LIKE 'leaver|%'",
+    ).map((row) => row.id),
+  );
   const mtdFor = groupByCode(
     mtdForCycle(db, cycle)
       ? all<MtdRow>(
@@ -185,13 +206,39 @@ export function dashboardData(
     const incidents = incidentsFor(code).filter((row) =>
       within(row.date, cycle),
     );
-    const days = attendanceFor(code).map((row) =>
-      dayFacts(
-        row,
-        details.get(code + "|" + row.date),
-        breakLabel ?? "Exceeded",
-      ),
-    );
+    // The owner's leaver record ends the agent's days; history before stays.
+    const departure = departures.get(code) ?? null;
+    const lastDay = departure?.date ?? "9999-12-31";
+    const hireDate = agent.hireDate ?? "";
+    const days = attendanceFor(code)
+      .filter((row) => row.date <= lastDay)
+      .map((row) => {
+        const facts = dayFacts(
+          row,
+          details.get(code + "|" + row.date),
+          breakLabel ?? "Exceeded",
+        );
+        if (facts.date < hireDate) facts.missing = 0;
+        return facts;
+      });
+    const left = departure && departure.date < asOf ? departure : null;
+    const found = departure ? null : wfmLeft(days);
+    const suggested =
+      found && !answered.has(`leaver|${code}|${found.since}`) ? found : null;
+    const pause = pauseOn(pauses, code, asOf);
+    const excused = excusedNow.get(code) ?? null;
+    // No coaching target while away, excused or gone.
+    const exempt: "paused" | "excused" | "leaving" | null = pause
+      ? "paused"
+      : excused !== null
+        ? "excused"
+        : suggested
+          ? "leaving"
+          : null;
+    const counted = (day: DayFacts) =>
+      !pauseOn(pauses, code, day.date) &&
+      !(suggested && day.date >= suggested.since) &&
+      day.date >= hireDate;
     let ncnsStreak = 0;
     for (const [index, day] of days.entries()) {
       ncnsStreak =
@@ -205,7 +252,8 @@ export function dashboardData(
     const current = days.filter((day) => within(day.date, cycle));
     const dated = scheduleFor(code);
     const lines = historyOf(code);
-    const plan = (date: string) => plannedDay(code, date, dated, lines, config);
+    const plan = (date: string) =>
+      date > lastDay ? null : plannedDay(code, date, dated, lines, config);
     const recordedOn = new Map(days.map((day) => [day.date, day]));
     const isOff = (date: string) =>
       (recordedOn.get(date)?.status ?? plan(date)?.status) === "Off Day";
@@ -236,11 +284,13 @@ export function dashboardData(
     const followUps = followUpsFor(code);
     // Only owner-entered coachings (app or outside) count. QA sessions never feed this KPI.
     const done = coaching.filter((row) => within(row.date, cycle)).length;
-    const expected = expectedCoachings(
-      settings.coachingTarget,
-      cycle.elapsed,
-      cycle.totalDays,
-    );
+    const expected = exempt
+      ? 0
+      : expectedCoachings(
+          settings.coachingTarget,
+          cycle.elapsed,
+          cycle.totalDays,
+        );
     const notes = notesOf(db, "code=?", [code]);
     const due: DueFollowUp[] = [
       ...followUps
@@ -270,13 +320,25 @@ export function dashboardData(
     const qa = qaFor(code);
     const currentQa = qa.filter((row) => within(row.date, cycle));
     const patterns = findPatterns(days, current, isOff);
+    const flagDays = days.filter(counted);
+    const flagCycle = current.filter(counted);
+    const dropped = current.filter((day) => !counted(day));
+    const flagCounts = {
+      ...counts,
+      lateCount: counts.lateCount - dropped.filter(isLate).length,
+      lateMinutes: counts.lateMinutes - sum(dropped.filter(isLate), "late"),
+      missingMinutes:
+        counts.missingMinutes - sum(dropped.filter(isMissing), "missing"),
+    };
+    // Gone or paused agents raise nothing at all.
+    const silent = !!left || !!pause || !!suggested;
     const flagInput = {
       settings,
       today,
       active: agent.active,
-      cycle: current,
-      days,
-      counts,
+      cycle: flagCycle,
+      days: flagDays,
+      counts: flagCounts,
       coaching: { done, expected },
       followUps: due,
       qa: {
@@ -292,35 +354,49 @@ export function dashboardData(
         (day) =>
           day.correction?.state !== "explained" || !!day.correction.warning,
       );
-    const explained = current.filter(
+    const explained = flagCycle.filter(
       (day) => day.correction?.state === "explained" && !day.correction.warning,
     );
-    const actionable = [
-      ...callCandidates(code, calls, callRows, agent.active),
-      ...incidentCandidates(incidents, settings),
-      ...candidateFlags({
-        ...flagInput,
-        cycle: unexplained(current),
-        days: unexplained(days),
-        counts: {
-          ...counts,
-          lateCount: Math.max(
-            0,
-            counts.lateCount - explained.filter(isLate).length,
+    const actionable = silent
+      ? []
+      : [
+          ...callCandidates(code, calls, callRows, agent.active),
+          ...incidentCandidates(
+            incidents.filter((row) => !pauseOn(pauses, code, row.date)),
+            settings,
           ),
-          lateMinutes: Math.max(0, counts.lateMinutes - sum(explained, "late")),
-          missingMinutes: Math.max(
-            0,
-            counts.missingMinutes - sum(explained, "missing"),
-          ),
-        },
-        patterns: findPatterns(unexplained(days), unexplained(current), isOff),
-      }),
-    ];
-    const explainedFlags = candidateFlags(flagInput).filter(
-      (flag) => !actionable.some((item) => item.kind === flag.kind),
-    );
-    const flags = [
+          ...candidateFlags({
+            ...flagInput,
+            cycle: unexplained(flagCycle),
+            days: unexplained(flagDays),
+            counts: {
+              ...flagCounts,
+              lateCount: Math.max(
+                0,
+                flagCounts.lateCount - explained.filter(isLate).length,
+              ),
+              lateMinutes: Math.max(
+                0,
+                flagCounts.lateMinutes - sum(explained, "late"),
+              ),
+              missingMinutes: Math.max(
+                0,
+                flagCounts.missingMinutes - sum(explained, "missing"),
+              ),
+            },
+            patterns: findPatterns(
+              unexplained(flagDays),
+              unexplained(flagCycle),
+              isOff,
+            ),
+          }),
+        ];
+    const explainedFlags = silent
+      ? []
+      : candidateFlags(flagInput).filter(
+          (flag) => !actionable.some((item) => item.kind === flag.kind),
+        );
+    const flags: (Flag & { facts: string[] })[] = [
       ...openFlags(code, cycle.from, actionable, [...dismissals, ...reminders]),
       ...openFlags(code, cycle.from, explainedFlags, []).map((flag) => ({
         ...flag,
@@ -339,7 +415,7 @@ export function dashboardData(
     ];
     // Days cleared by the owner whose source values have since changed.
     for (const row of overrides.values()) {
-      if (row.code !== code) continue;
+      if (row.code !== code || silent) continue;
       const checked = (
         [
           ["late", row.late, "m late"],
@@ -367,6 +443,45 @@ export function dashboardData(
           facts: [row.date],
         });
     }
+    // Asked once, until the owner answers yes or no.
+    const notice = (
+      kind: string,
+      reason: string,
+      detail: string,
+      action: Flag["action"],
+      facts: string[],
+    ) =>
+      flags.push({
+        id: flagId(code, cycle.from, kind),
+        code,
+        kind,
+        severity: "SOON",
+        reason,
+        detail,
+        action,
+        href: "/agent/" + encodeURIComponent(code),
+        token: facts.join("|"),
+        facts,
+      });
+    if (suggested && !pause)
+      notice(
+        "leaver",
+        `WFM shows ${suggested.label} since ${shortDate(suggested.since)}. Mark as left?`,
+        "Flags are paused from that date until you answer.",
+        "Review",
+        [suggested.since],
+      );
+    const open = left
+      ? checklistOf(db, code).filter((row) => row.state === "open")
+      : [];
+    if (open.length)
+      notice(
+        "leaver-checklist",
+        `Leaver checklist: ${open.length} open`,
+        open.map((row) => row.item).join(" · "),
+        "View",
+        [],
+      );
     for (const flag of flags) {
       flag.parts =
         flag.kind === "late"
@@ -416,7 +531,16 @@ export function dashboardData(
 
     return {
       ...agent,
-      line: lines.filter((row) => row.changed_on <= today).at(-1)?.line ?? null,
+      departure,
+      left,
+      suggestedLeft: suggested,
+      pause,
+      excused,
+      exempt,
+      handAdded: hand.get(code)?.merged === 0,
+      line:
+        lines.filter((row) => row.changed_on <= today).at(-1)?.line ??
+        (hand.get(code)?.line || null),
       lineTemplate: lines.at(-1)
         ? (JSON.parse(lines.at(-1)!.template) as string[])
         : null,

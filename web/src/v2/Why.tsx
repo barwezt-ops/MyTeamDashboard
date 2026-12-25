@@ -17,6 +17,7 @@ type Facts = {
 export function Why({ code, dates }: { code: string; dates: string[] }) {
   const [facts, setFacts] = useState<Facts[] | null>(null);
   const [error, setError] = useState("");
+  if (!dates.length) return null;
   return (
     <details
       className="why"

@@ -14,6 +14,7 @@ import { api, message } from "../api";
 import { Avatar, SegmentedControl, Severity } from "../components/design";
 import { DataTable, Empty, ErrorNotice, Section } from "../components/ui";
 import { useHead, useShared, useView } from "../v2/context";
+import { AddAgent } from "../v2/People";
 import { downloadCsv } from "../v2/copy";
 import { CycleSelect, LoadError, Skeleton } from "../v2/parts";
 
@@ -62,7 +63,7 @@ const initial = (view: Team): Omit<Saved, "name"> => ({
   compact: false,
 });
 
-function Table({ view }: { view: Team }) {
+function Table({ view, left }: { view: Team; left: boolean }) {
   const navigate = useNavigate();
   const { changed, notify } = useShared();
   const [settings, setSettings] = useState(() => initial(view));
@@ -82,6 +83,7 @@ function Table({ view }: { view: Team }) {
     return view.rows
       .filter(
         (row) =>
+          !!row.left === left &&
           (!settings.line || row.values.line === settings.line) &&
           (!settings.flagged || Number(row.values.flags) > 0) &&
           `${row.values.name} ${row.code} ${row.values.department}`
@@ -103,7 +105,7 @@ function Table({ view }: { view: Team }) {
           String(a.values.name).localeCompare(String(b.values.name))
         );
       });
-  }, [view.rows, settings, search]);
+  }, [view.rows, settings, search, left]);
 
   async function saveViews(views: Saved[], done: string) {
     setError("");
@@ -263,7 +265,7 @@ function Table({ view }: { view: Team }) {
       </div>
       {error && <ErrorNotice>{error}</ErrorNotice>}
       <Section
-        title={view.label}
+        title={left ? "Left" : view.label}
         action={<span className="panel-note">{view.comparison}</span>}
       >
         {rows.length ? (
@@ -345,6 +347,15 @@ function Table({ view }: { view: Team }) {
                             {text(column, row.values.name)}
                           </Link>
                           {row.urgent && <Severity level="URGENT" />}
+                          {row.paused && (
+                            <span className="tag">Paused · {row.paused}</span>
+                          )}
+                          {row.left && (
+                            <span className="tag">
+                              Left on {fullDate(row.left.date)} ·{" "}
+                              {row.left.type}
+                            </span>
+                          )}
                         </span>
                       </td>
                     ) : (
@@ -398,6 +409,7 @@ export function Team() {
   );
   const view = result.data;
   useHead("Team", view?.summary);
+  const left = params.get("tab") === "left";
   if (!view)
     return result.error ? (
       <LoadError
@@ -416,13 +428,27 @@ export function Team() {
           value={view.cycle.from}
           onChange={(from) => setParams({ cycle: from })}
         />
+        <SegmentedControl
+          label="Team list"
+          value={left ? "Left" : "Team"}
+          options={["Team", "Left"]}
+          onChange={(value) =>
+            setParams((old) => {
+              const next = new URLSearchParams(old);
+              if (value === "Left") next.set("tab", "left");
+              else next.delete("tab");
+              return next;
+            })
+          }
+        />
         <span className="toolbar-end">
+          <AddAgent lines={view.lines} />
           <Link className="panel-link" to="/reports#roster-changes">
             Roster changes →
           </Link>
         </span>
       </div>
-      <Table view={view} />
+      <Table view={view} left={left} />
     </>
   );
 }

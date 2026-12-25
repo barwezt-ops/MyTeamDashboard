@@ -26,6 +26,7 @@ import { parseAttendance } from "../parse/attendance.js";
 import { runRules } from "../rules/index.js";
 import { jobRunner } from "./runJob.js";
 import { rosterChanges } from "./syncRoster.js";
+import { handAgentsOf } from "../db/people.js";
 import { replaceSchedule } from "./syncSchedule.js";
 import {
   summarizeAttendance,
@@ -97,7 +98,20 @@ export function createSync(
       const week = plusDays(date, -weekday(date));
       db.transaction(() => {
         // Compare source roster state before any owner departure can apply.
-        const updates = rosterChanges(agentsOf(db, null), agents);
+        // An agent added by hand is not "missing" before the tab lists them.
+        const hand = handAgentsOf(db);
+        const listed = new Set(agents.map((agent) => agent.code));
+        const updates = rosterChanges(
+          agentsOf(db, null).filter(
+            (agent) =>
+              hand.get(agent.code)?.merged !== 0 || listed.has(agent.code),
+          ),
+          agents,
+        );
+        const merge = db.prepare(
+          "UPDATE owner_agents SET merged=1 WHERE code=?",
+        );
+        for (const code of hand.keys()) if (listed.has(code)) merge.run(code);
         const stamp = now().toISOString();
         for (const agent of updates.agents) saveAgent(db, agent, stamp);
         db.prepare("DELETE FROM roster_snapshots WHERE week_of=?").run(week);

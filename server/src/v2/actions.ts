@@ -524,6 +524,12 @@ const kindNames: Record<string, string> = {
   "schedule-list": "Schedule list hidden",
   mapping: "Status mapping",
   "correction-undone": "Correction removed",
+  paused: "Paused",
+  resumed: "Pause removed",
+  excused: "Excused from coaching",
+  "agent-added": "Agent added",
+  checklist: "Leaver checklist",
+  "not-left": "Still here",
 };
 
 /** One line per change. Notes and comment text are never included. */

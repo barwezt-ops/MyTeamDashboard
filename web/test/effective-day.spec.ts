@@ -82,8 +82,9 @@ test("missing-agent exclusion disappears immediately and can be undone in Settin
   await page.goto("/discrepancies");
   await expect(row).toHaveCount(1);
   await row.getByRole("button", { name: "Mark as left", exact: true }).click();
-  await row.getByLabel("Last working day").fill("2026-11-20");
-  await row.getByRole("button", { name: "Save left record" }).click();
+  const leave = page.getByRole("dialog", { name: /as left$/ });
+  await leave.getByLabel("Last working day").fill("2026-11-20");
+  await leave.getByRole("button", { name: "Mark as left" }).click();
   await expect(page.getByRole("status")).toContainText("Marked as left.");
   await page.goto("/settings");
   await page.getByRole("button", { name: "Bring back", exact: true }).click();

@@ -118,7 +118,7 @@ test("sign in, review views, add an agent note, and copy the email table", async
         };
       });
       expect(clipboard.html).toMatch(
-        /background-color:\s*(#16365c|rgb\(22, 54, 92\))/,
+        /background-color:\s*(#0b5394|rgb\(11, 83, 148\))/,
       );
       expect(clipboard.html).toMatch(/border:\s*1px solid/);
       expect(clipboard.plain).toContain(

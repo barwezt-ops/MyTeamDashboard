@@ -27,6 +27,7 @@ import { OwnerSettings } from "./OwnerSettings";
 import { AttendanceExclusions, Departures } from "../v2/AttendanceReview";
 import { StatusMap } from "./StatusMap";
 import { ActivityLog, ReasonSettings } from "../v2/Review";
+import { ChecklistSettings } from "../v2/People";
 
 function result(run: SyncRun | null | undefined) {
   if (run?.ok === true)
@@ -338,6 +339,7 @@ export function Settings({
       <AttendanceExclusions />
       <Departures />
       <ReasonSettings />
+      <ChecklistSettings />
       <ActivityLog />
       <Section title="Source configuration">
         <details className="panel-body">

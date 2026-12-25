@@ -86,9 +86,9 @@ it("creates the standard email table and escapes cell contents", () => {
   };
   const { html, tsv } = exportDiscrepancies([row]);
   expect(html).toContain(
-    "background-color:#16365c;color:#fff;font-weight:bold",
+    "background-color:#0b5394;color:#ffffff;font-weight:bold",
   );
-  expect(html).toContain("border:1px solid #000");
+  expect(html).toContain("border:1px solid #c9c9c9");
   expect(html).toContain("&lt;missing&gt;");
   expect(tsv.split("\n")[0]).toBe(
     "Code\tName\tTeam Leader\tAccount\tDate\tMissing\tTL Comment",

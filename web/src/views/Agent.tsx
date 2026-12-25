@@ -1,4 +1,5 @@
 import { Why } from "../v2/Why";
+import { LeaverAnswer, PersonPanel } from "../v2/People";
 import { ActionMenu, flagTarget } from "../v2/ActionMenu";
 import { ruleNames } from "../v2/ruleNames";
 import { Calls } from "../v2/Calls";
@@ -470,6 +471,7 @@ function Details({ view, drawer }: { view: Profile; drawer: boolean }) {
   return (
     <div className={drawer ? "profile in-drawer" : "profile"}>
       <Header view={view} drawer={drawer} open={setDialog} />
+      <PersonPanel code={view.agent.code} name={view.agent.shortName} />
       {!!view.flags.length && (
         <Section title="Open flags">
           <ul className="flag-list">
@@ -491,6 +493,13 @@ function Details({ view, drawer }: { view: Profile; drawer: boolean }) {
                   <small>{flag.detail}</small>
                   <Why code={view.agent.code} dates={flag.dates ?? []} />
                 </div>
+                {flag.kind === "leaver" && (
+                  <LeaverAnswer
+                    code={view.agent.code}
+                    name={view.agent.shortName}
+                    since={flag.dates![0]}
+                  />
+                )}
                 {flag.state !== "explained" && (
                   <ActionMenu
                     target={flagTarget(flag, view.agent.shortName)}

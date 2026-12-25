@@ -173,3 +173,15 @@ CREATE TABLE IF NOT EXISTS activity_log (
  code TEXT NOT NULL DEFAULT '', date TEXT NOT NULL DEFAULT '', reason TEXT NOT NULL DEFAULT '',
  table_name TEXT NOT NULL, row_key TEXT NOT NULL, before TEXT, after TEXT, undone_at TEXT
 );
+-- People. The departure note stays local; backups omit it.
+CREATE TABLE IF NOT EXISTS departure_details (code TEXT PRIMARY KEY, note TEXT NOT NULL DEFAULT '');
+CREATE TABLE IF NOT EXISTS departure_checks (code TEXT NOT NULL, item TEXT NOT NULL, state TEXT NOT NULL, PRIMARY KEY(code,item));
+CREATE TABLE IF NOT EXISTS agent_pauses (
+ code TEXT NOT NULL, from_date TEXT NOT NULL, to_date TEXT NOT NULL DEFAULT '', reason TEXT NOT NULL, PRIMARY KEY(code,from_date)
+);
+CREATE TABLE IF NOT EXISTS coaching_excused (code TEXT NOT NULL, cycle_from TEXT NOT NULL, reason TEXT NOT NULL, PRIMARY KEY(code,cycle_from));
+-- Agents added by hand before the TEAM tab lists them. merged=1 once it does.
+CREATE TABLE IF NOT EXISTS owner_agents (
+ code TEXT PRIMARY KEY, first_name TEXT NOT NULL, full_name TEXT NOT NULL, account TEXT NOT NULL DEFAULT '',
+ line TEXT NOT NULL DEFAULT '', hire_date TEXT NOT NULL DEFAULT '', merged INTEGER NOT NULL DEFAULT 0
+);

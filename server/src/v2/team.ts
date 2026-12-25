@@ -198,7 +198,11 @@ export function teamView(data: DashboardData, previous: DashboardData) {
       otMinutes: minutes(mtd?.totalOTHours),
       deductedDays: reported(mtd?.totalDeductedDays),
       qa: agent.qaAverage,
-      coaching: `${agent.coachingDone}/${settings.coachingTarget}`,
+      coaching: agent.exempt
+        ? agent.exempt === "leaving"
+          ? "—"
+          : agent.exempt
+        : `${agent.coachingDone}/${settings.coachingTarget}`,
       callsPerDay: agent.calls.metrics.callsPerDay,
       callMissRate:
         agent.calls.metrics.missRate === null
@@ -237,6 +241,11 @@ export function teamView(data: DashboardData, previous: DashboardData) {
         settings.departmentNames,
       ),
       active: agent.active,
+      left: agent.left && {
+        date: agent.left.date,
+        type: agent.left.type,
+      },
+      paused: agent.pause?.reason ?? null,
       urgent: agent.flags.some((flag) => flag.severity === "URGENT"),
       values,
       deltas,
