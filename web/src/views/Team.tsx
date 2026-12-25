@@ -17,9 +17,14 @@ import { useHead, useShared, useView } from "../v2/context";
 import { AddAgent } from "../v2/People";
 import { downloadCsv } from "../v2/copy";
 import { CycleSelect, LoadError, Skeleton } from "../v2/parts";
+import { QuickFilters } from "../v2/QuickFilters";
+import { useCycleParam, useRemembered } from "../v2/remember";
 
-type Team = TeamView & { cycles: { from: string; to: string }[] };
-type Row = Team["rows"][number];
+type Team = Omit<TeamView, "rows"> & {
+  rows: (TeamView["rows"][number] & { quick: string[] })[];
+  cycles: { from: string; to: string }[];
+};
+type Row = Team["rows"][number] & { quick: string[] };
 type Saved = V2Settings["views"][number];
 
 const text = (column: Column, value: Row["values"][string] | undefined) => {
@@ -66,13 +71,14 @@ const initial = (view: Team): Omit<Saved, "name"> => ({
 function Table({ view, left }: { view: Team; left: boolean }) {
   const navigate = useNavigate();
   const { changed, notify } = useShared();
-  const [settings, setSettings] = useState(() => initial(view));
+  const [settings, setSettings] = useRemembered("team", initial(view));
+  const [quick, setQuick] = useRemembered("team-quick", "");
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState("");
   const [name, setName] = useState("");
   const [error, setError] = useState("");
   const update = (patch: Partial<Saved>) => {
-    setSettings((old) => ({ ...old, ...patch }));
+    setSettings({ ...settings, ...patch });
     setSelected("");
   };
   const columns = view.columns.filter(
@@ -84,7 +90,9 @@ function Table({ view, left }: { view: Team; left: boolean }) {
       .filter(
         (row) =>
           !!row.left === left &&
-          (!settings.line || row.values.line === settings.line) &&
+          (!view.lines.includes(settings.line) ||
+            row.values.line === settings.line) &&
+          (!quick || row.quick.includes(quick)) &&
           (!settings.flagged || Number(row.values.flags) > 0) &&
           `${row.values.name} ${row.code} ${row.values.department}`
             .toLowerCase()
@@ -105,7 +113,7 @@ function Table({ view, left }: { view: Team; left: boolean }) {
           String(a.values.name).localeCompare(String(b.values.name))
         );
       });
-  }, [view.rows, settings, search, left]);
+  }, [view.rows, view.lines, settings, quick, search, left]);
 
   async function saveViews(views: Saved[], done: string) {
     setError("");
@@ -263,6 +271,7 @@ function Table({ view, left }: { view: Team; left: boolean }) {
           </button>
         </form>
       </div>
+      <QuickFilters value={quick} change={setQuick} />
       {error && <ErrorNotice>{error}</ErrorNotice>}
       <Section
         title={left ? "Left" : view.label}
@@ -344,7 +353,7 @@ function Table({ view, left }: { view: Team; left: boolean }) {
                             to={"/agent/" + row.code}
                             onClick={(e) => e.stopPropagation()}
                           >
-                            {text(column, row.values.name)}
+                            {row.shortName}
                           </Link>
                           {row.urgent && <Severity level="URGENT" />}
                           {row.paused && (
@@ -403,7 +412,7 @@ function Table({ view, left }: { view: Team; left: boolean }) {
 
 export function Team() {
   const [params, setParams] = useSearchParams();
-  const cycle = params.get("cycle");
+  const [cycle, keepCycle] = useCycleParam("team", params.get("cycle"));
   const result = useView<Team>(
     "/v2/team" + (cycle ? `?cycle=${encodeURIComponent(cycle)}` : ""),
   );
@@ -426,7 +435,10 @@ export function Team() {
         <CycleSelect
           cycles={view.cycles}
           value={view.cycle.from}
-          onChange={(from) => setParams({ cycle: from })}
+          onChange={(from) => {
+            keepCycle(from === view.cycles[0].from ? "" : from);
+            setParams({ cycle: from });
+          }}
         />
         <SegmentedControl
           label="Team list"

@@ -11,6 +11,8 @@ import {
   type KeyboardEvent,
 } from "react";
 import { Link, useSearchParams } from "react-router-dom";
+import { QuickFilters } from "../v2/QuickFilters";
+import { useCycleParam, useRemembered } from "../v2/remember";
 import type { GridView } from "../../../server/src/v2/grid";
 import { absenceTypes } from "../../../server/src/v2/absences";
 import { heatStatuses } from "../../../server/src/v2/heat";
@@ -29,7 +31,9 @@ import { CorrectStatus } from "../v2/corrections";
 // The chart library loads only when Trends is opened.
 const Trends = lazy(() => import("./AttendanceTrends"));
 
-type Grid = GridView & { cycles: { from: string; to: string }[] };
+type Grid = Omit<GridView, "rows"> & {
+  rows: (GridView["rows"][number] & { quick: string[] })[];
+} & { cycles: { from: string; to: string }[] };
 type Row = Grid["rows"][number];
 type Cell = Row["cells"][number];
 
@@ -329,26 +333,28 @@ function Table({
 
 export function Attendance() {
   const [params, setParams] = useSearchParams();
-  const cycle = params.get("cycle");
+  const [cycle, keepCycle] = useCycleParam("grid", params.get("cycle"));
   const result = useView<Grid>(
     "/v2/grid" + (cycle ? `?cycle=${encodeURIComponent(cycle)}` : ""),
   );
   const view = result.data;
   useHead("Attendance", view?.summary);
   const { openAgent } = useShared();
-  const [line, setLine] = useState("");
-  const [status, setStatus] = useState("");
-  const [flagged, setFlagged] = useState(false);
+  const [line, setLine] = useRemembered("grid-line", "");
+  const [status, setStatus] = useRemembered("grid-status", "");
+  const [flagged, setFlagged] = useRemembered("grid-flagged", false);
+  const [quick, setQuick] = useRemembered("grid-quick", "");
   const [day, setDay] = useState<{ row: Row; cell: Cell } | null>(null);
   const rows = useMemo(
     () =>
       (view?.rows ?? []).filter(
         (row) =>
-          (!line || row.line === line) &&
+          (!view?.lines.includes(line) || row.line === line) &&
+          (!quick || row.quick.includes(quick)) &&
           (!flagged || row.flags > 0) &&
           (!status || row.cells.some((cell) => cell.status === status)),
       ),
-    [view, line, status, flagged],
+    [view, line, status, flagged, quick],
   );
   if (!view)
     return result.error ? (
@@ -405,7 +411,10 @@ export function Attendance() {
         <CycleSelect
           cycles={view.cycles}
           value={view.cycle.from}
-          onChange={(from) => setParams({ cycle: from })}
+          onChange={(from) => {
+            keepCycle(from === view.cycles[0].from ? "" : from);
+            setParams({ cycle: from });
+          }}
         />
         <label>
           <span>Line</span>
@@ -450,6 +459,7 @@ export function Attendance() {
           </button>
         </span>
       </div>
+      <QuickFilters value={quick} change={setQuick} />
       <Section
         title={view.label}
         action={

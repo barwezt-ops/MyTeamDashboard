@@ -68,7 +68,9 @@ test("sign in, review views, add an agent note, and copy the email table", async
     ).toHaveCount(0);
   await palette.getByRole("button", { name: /^Avery/ }).click();
   const agent = page.getByRole("dialog", { name: "Agent profile" });
-  await expect(agent.getByText("Avery Sample")).toBeVisible();
+  await expect(
+    agent.getByText("Avery S.", { exact: true }).first(),
+  ).toBeVisible();
   await agent.getByRole("button", { name: "Add note" }).click();
   const note = page.getByRole("dialog", { name: "Add private note" });
   await note.getByLabel("Note", { exact: true }).fill("Sample follow-up");

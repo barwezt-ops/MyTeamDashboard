@@ -125,6 +125,16 @@ export function boardView(data: DashboardData) {
     coverage,
     anyBaseline,
     leave: upcomingLeave(data),
+    nextFortnight: coverage.flatMap((row) => {
+      const last = dates.at(-1)!;
+      const leave = upcomingLeave(data).filter(
+        (span) => span.line === row.line && span.from <= last,
+      );
+      const short = row.days.filter((day) => day.short > 0 && !day.unknown);
+      return leave.length || short.length
+        ? [{ line: row.line, baseline: row.baseline, leave, short }]
+        : [];
+    }),
     changes: lineChanges(data),
     hasLines: data.lineHistory.length > 0,
   };

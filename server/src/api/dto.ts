@@ -172,6 +172,7 @@ export interface SyncStatus {
   mtdMismatch?: { code: Code; name: string }[];
   attendanceThrough?: string | null;
   /** Working days with no attendance, or fewer people than the day before. */
+  pasteCheck?: { ok: boolean; text: string } | null;
   missingDays?: { date: string; text: string }[];
   mtdSyncedOn?: string | null;
   jobs: Record<

@@ -88,9 +88,7 @@ test("agent profile opens in a drawer and reports unknown agents", async ({
   const clean = await openTeam(page);
   await page.getByRole("button", { name: "Open Avery S." }).first().click();
   const drawer = page.getByRole("dialog", { name: "Agent profile" });
-  await expect(
-    drawer.getByRole("heading", { name: "Avery Stone" }),
-  ).toBeVisible();
+  await expect(drawer.getByRole("heading", { name: "Avery S." })).toBeVisible();
   await drawer.getByRole("button", { name: "New note" }).click();
   const note = page.getByRole("dialog", { name: "Add private note" });
   await note.getByLabel("Note", { exact: true }).fill("Drawer note");

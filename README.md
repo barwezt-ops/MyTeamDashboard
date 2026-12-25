@@ -170,6 +170,10 @@ For the first days of a new cycle, Home shows **Closing {month} cycle**. **Cycle
 
 To pick up late WFM changes to a finished cycle, add the tab's name to `config/sources.local.json` as `sources.attendance.paste.finishedTab`. It needs the same columns as the Attendance tab, and the Attendance tab wins for the same agent and date.
 
+## Lateness ladder and patterns
+
+In Settings, **Lateness ladder** takes your company’s steps (incident number, minutes range, result). It ships empty and is information only. **Patterns to show** switches each pattern type off.
+
 ## Free VM deploy (optional, needs a card)
 
 ### 1. Create the project and budget

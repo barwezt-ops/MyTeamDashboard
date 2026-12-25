@@ -42,6 +42,7 @@ import {
   storeAttendancePaste,
 } from "./attendancePaste.js";
 import { coveredRange, replaceAttendance } from "./syncAttendance.js";
+import { trackPaste } from "../v2/comfort.js";
 
 export function createSync(
   db: Db,
@@ -164,12 +165,14 @@ export function createSync(
           db,
           config.coachingCycleStartDay,
         );
-        const changed = storeAttendancePaste(
-          db,
-          paste,
-          date,
-          now().toISOString(),
-          cycleStartDay,
+        const changed = trackPaste(db, config, date, paste, () =>
+          storeAttendancePaste(
+            db,
+            paste,
+            date,
+            now().toISOString(),
+            cycleStartDay,
+          ),
         );
         const diagnostics = pasteDiagnostics(db);
         const mismatch = !diagnostics?.mtdAvailable

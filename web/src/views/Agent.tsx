@@ -40,7 +40,8 @@ import {
   useSave,
   type NoteDraft,
 } from "../v2/dialogs";
-import { CycleSelect, LoadError, Skeleton } from "../v2/parts";
+import { CycleSelect, LoadError, Skeleton, useCopy } from "../v2/parts";
+import { copy } from "../v2/copy";
 
 type Profile = ProfileView & { cycles: { from: string; to: string }[] };
 type Dialog =
@@ -65,6 +66,7 @@ function Header({
   open: (dialog: Dialog) => void;
 }) {
   const { agent } = view;
+  const copyText = useCopy();
   const coach = (tab: string) =>
     `/coaching?agent=${encodeURIComponent(agent.code)}&view=${tab}`;
   const leave = () => window.dispatchEvent(new Event("dashboard:close-drawer"));
@@ -74,8 +76,8 @@ function Header({
         <Avatar name={agent.shortName} code={agent.code} />
       </span>
       <div className="profile-identity">
-        {drawer ? <h2>{agent.name}</h2> : null}
-        {!drawer && <p className="profile-name">{agent.name}</p>}
+        {drawer ? <h2>{agent.shortName}</h2> : null}
+        {!drawer && <p className="profile-name">{agent.shortName}</p>}
         <dl>
           {[
             ["Code", agent.code],
@@ -109,6 +111,15 @@ function Header({
       </div>
       <div className="profile-actions">
         <MarkCoached code={agent.code} today={view.today} name={agent.name} />
+        <button
+          type="button"
+          className="secondary small"
+          onClick={() =>
+            void copyText(() => copy(view.oneOnOne), "1:1 summary copied.")
+          }
+        >
+          Copy 1:1 summary
+        </button>
         <Link className="primary small" to={coach("log")} onClick={leave}>
           Log coaching
         </Link>
@@ -535,6 +546,21 @@ function Details({ view, drawer }: { view: Profile; drawer: boolean }) {
             </div>
           ))}
         </dl>
+        <div className="panel-body">
+          <p>Lateness: {view.lateness.split}</p>
+          {!!view.lateness.ladder.length && (
+            <ul className="facts" aria-label="Lateness ladder">
+              {view.lateness.ladder.map((row) => (
+                <li key={row.range}>
+                  <p>
+                    {row.range}: {row.count} this cycle.
+                    {row.reached && ` Reached: ${row.reached}.`} {row.next}
+                  </p>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
       </Section>
       <Calls key={view.agent.code} calls={view.calls} />
       <Calendar view={view} />

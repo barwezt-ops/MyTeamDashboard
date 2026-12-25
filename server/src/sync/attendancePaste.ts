@@ -134,10 +134,15 @@ export function prepareAttendancePaste(
   for (const row of checkedAttendance.rows) {
     const code = codeOf(text(row.code)),
       date = pasteDate(row.date, config.dateOrder);
-    if (!date) throw new Error("Attendance contains an invalid team date.");
+    if (!date)
+      throw new Error(
+        `Attendance contains an invalid team date. (code ${code})`,
+      );
     const key = code + "|" + date;
     if (history.has(key))
-      throw new Error("Attendance contains duplicate team code/date rows.");
+      throw new Error(
+        `Attendance contains duplicate team code/date rows. (${code} on ${date})`,
+      );
     const raw = text(row.status),
       missing = pasteTime(row.missing);
     records.push({

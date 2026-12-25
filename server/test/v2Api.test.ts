@@ -310,7 +310,7 @@ it("names the team agents whose MTD and daily rows disagree", async () => {
   // A failed read leaves the data, and so the warning, as it was.
   run(0, []);
   expect((await status()).mtdMismatch).toEqual([
-    { code: "99001", name: "Avery Sample" },
+    { code: "99001", name: "Avery S." },
   ]);
   run(1, []);
   expect((await status()).mtdMismatch).toEqual([]);

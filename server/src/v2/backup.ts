@@ -1,6 +1,7 @@
 // Owner-entered records, plus the line history that cannot be fetched again.
 import { schedulePreferencesSchema } from "../db/plan.js";
 import { followupSchema } from "../db/followup.js";
+import { comfortSchema } from "../db/comfort.js";
 import { callPreferencesSchema } from "./callPreferences.js";
 import { z } from "zod";
 import { statuses } from "../api/dto.js";
@@ -132,6 +133,17 @@ export const ownerBackupSchema = z
           // WFM's own words stay on this PC, so this is restored empty.
           prior_answer: z.literal("").optional(),
           closed: text,
+        }),
+      )
+      .optional(),
+    comfortPreferences: z
+      .array(
+        z.strictObject({
+          id: z.literal(1),
+          value: json(
+            (value) => comfortSchema.safeParse(value).success,
+            "Invalid preferences",
+          ),
         }),
       )
       .optional(),
@@ -363,6 +375,7 @@ export type OwnerBackup = z.infer<typeof ownerBackupSchema>;
 // Delete order respects the follow-up foreign key. Insert order is the reverse.
 const tables = [
   ["wfm_requests", "wfmRequests", "code,date"],
+  ["comfort_preferences", "comfortPreferences", "id"],
   ["followup_preferences", "followupPreferences", "id"],
   ["schedule_patterns", "schedulePatterns", "code,start_date"],
   ["schedule_changes", "scheduleChanges", "code,date"],

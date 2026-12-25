@@ -14,7 +14,7 @@ test("large synthetic roster supports searching and tab navigation", async ({
   await expect(agents.locator("tbody tr")).toHaveCount(200);
   await page.getByLabel("Search").fill("Fixture199");
   await expect(
-    agents.getByRole("link", { name: "Fixture199 Sample" }),
+    agents.getByRole("link", { name: "Fixture199 S." }),
   ).toBeVisible();
   await expect(agents.locator("tbody tr")).toHaveCount(1);
 
