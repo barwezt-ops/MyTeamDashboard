@@ -77,7 +77,7 @@ it("reads only approved fields as serial values and stops before data reads on p
         const row = [];
         for (let i = indexOf(start); i <= indexOf(end); i++) {
           const column = columnAt(i);
-          expect(["AY", "AZ", "AM", "AT", "L", "M"]).not.toContain(column);
+          expect(["AY", "AM", "AT", "L", "M"]).not.toContain(column);
           row.push(
             column === "G" ? 46_000 : column === "AW" ? 1 / 24 : "99001",
           );
@@ -107,7 +107,10 @@ it("reads only approved fields as serial values and stops before data reads on p
       tlComment: "99001",
     });
     expect(day.rows[0]).not.toHaveProperty("opsComment");
-    expect(day.rows[0]).not.toHaveProperty("wfmComment");
+    expect(day.rows[0]).toHaveProperty("wfmComment", "99001");
+    expect(day.warnings).toContain(
+      "Attendance: Half leave column is missing; syncing without it.",
+    );
     expect(snapshot.headers).toContainEqual({
       column: "D",
       header: "Total Missing Hours",
@@ -152,6 +155,28 @@ it("reads only approved fields as serial values and stops before data reads on p
       false,
     );
     emptyMtd = false;
+    attendance[indexOf("AZ")] = "";
+    const missingOptional = await readAttendancePasteTabs(
+      "FakePaste",
+      directory,
+      ["Attendance", "MTD"],
+      false,
+      request,
+    );
+    expect(missingOptional[0].rows).toHaveLength(1);
+    expect(missingOptional[0].warnings).toHaveLength(2);
+    attendance[indexOf("R")] = "Half leave";
+    attendance[indexOf("AZ")] = "WFM Commen";
+    const approved = await readAttendancePasteTabs(
+      "FakePaste",
+      directory,
+      ["Attendance", "MTD"],
+      false,
+      request,
+    );
+    expect(approved[0].warnings).toEqual([]);
+    expect(approved[0].rows[0]).toHaveProperty("leave");
+    expect(approved[0].rows[0]).toHaveProperty("wfmComment");
 
     attendance[indexOf("AX")] = "Patient record";
     const before = calls.length;

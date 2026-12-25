@@ -64,6 +64,7 @@ export interface AttendanceDay {
   status: Status;
   missing: string | null;
   correction?: import("../db/corrections.js").Correction;
+  effective?: import("../parse/effectiveDay.js").Decision;
 }
 export interface Discrepancy {
   id: string;
@@ -79,6 +80,7 @@ export interface Discrepancy {
   updatedAt: string;
 }
 export interface DiscrepancyRow extends Discrepancy {
+  members?: { code: string; name: string }[];
   explanation?: string;
   attendanceLabel?: string;
   firstName: string;

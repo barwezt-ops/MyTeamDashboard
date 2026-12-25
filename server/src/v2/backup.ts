@@ -1,6 +1,8 @@
 // Owner-entered records, plus the line history that cannot be fetched again.
 import { callPreferencesSchema } from "./callPreferences.js";
 import { z } from "zod";
+import { statuses } from "../api/dto.js";
+import { attendancePreferencesSchema } from "./attendancePreferences.js";
 import type { Db } from "../db/db.js";
 import {
   coachingTypes,
@@ -72,6 +74,47 @@ export const ownerBackupSchema = z
           ),
         }),
       )
+      .max(1)
+      .default([]),
+    attendancePreferences: z
+      .array(
+        z.strictObject({
+          id: z.literal(1),
+          value: json(
+            (value) => attendancePreferencesSchema.safeParse(value).success,
+            "Invalid attendance preferences",
+          ),
+        }),
+      )
+      .max(1)
+      .default([]),
+    statusLabels: z
+      .array(
+        z.strictObject({
+          label: z.string().min(1).max(200),
+          status: z.enum(statuses),
+        }),
+      )
+      .default([]),
+    ownerDepartures: z
+      .array(
+        z.strictObject({
+          code: text,
+          last_working_day: z.iso.date(),
+          kind: z.enum([
+            "Resigned",
+            "Resigned on the spot",
+            "Terminated",
+            "No-show termination",
+            "Moved to another team",
+            "Other",
+          ]),
+        }),
+      )
+      .default([]),
+    attendanceExclusions: z.array(z.strictObject({ code: text })).default([]),
+    scheduleReviewDismissals: z
+      .array(z.strictObject({ id: z.literal(1), members: stringsJson }))
       .max(1)
       .default([]),
     coachingPreferences: z
@@ -177,6 +220,11 @@ export type OwnerBackup = z.infer<typeof ownerBackupSchema>;
 
 // Delete order respects the follow-up foreign key. Insert order is the reverse.
 const tables = [
+  ["attendance_preferences", "attendancePreferences", "id"],
+  ["status_label_mappings", "statusLabels", "label"],
+  ["owner_departures", "ownerDepartures", "code"],
+  ["attendance_exclusions", "attendanceExclusions", "code"],
+  ["schedule_review_dismissals", "scheduleReviewDismissals", "id"],
   ["coaching_details", "coachingDetails", "coaching_id"],
   ["call_preferences", "callPreferences", "id"],
   ["coaching_preferences", "coachingPreferences", "id"],

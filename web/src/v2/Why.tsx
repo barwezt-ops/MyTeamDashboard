@@ -1,0 +1,67 @@
+import { useState } from "react";
+import { api } from "../api";
+import { ErrorNotice } from "../components/ui";
+import type { Decision } from "../../../server/src/parse/effectiveDay";
+type Facts = {
+  date: string;
+  wfmStatus: string;
+  leave: string;
+  tlComment: string;
+  wfmAnswer: string;
+  wfmMissing: string;
+  wfmLateness: string;
+  schedule: string;
+  override: string;
+  decision: Decision | null;
+};
+export function Why({ code, dates }: { code: string; dates: string[] }) {
+  const [facts, setFacts] = useState<Facts[] | null>(null);
+  const [error, setError] = useState("");
+  return (
+    <details
+      className="why"
+      onToggle={(event) => {
+        if (event.currentTarget.open && !facts)
+          void Promise.all(
+            dates.map((date) =>
+              api<Facts>(`/v2/why/${encodeURIComponent(code)}/${date}`),
+            ),
+          )
+            .then(setFacts)
+            .catch(() => setError("Could not load the day facts."));
+      }}
+    >
+      <summary>Why?</summary>
+      {error && <ErrorNotice>{error}</ErrorNotice>}
+      {facts?.map((row) => (
+        <dl className="day-details" key={row.date}>
+          {Object.entries({
+            Date: row.date,
+            "WFM status": row.wfmStatus,
+            "Leave column": row.leave,
+            "TL comment": row.tlComment,
+            "WFM answer": row.wfmAnswer,
+            "WFM lateness": row.wfmLateness,
+            "WFM missing": row.wfmMissing,
+            Schedule: row.schedule,
+            "My override": row.override,
+            Decision: row.decision
+              ? `Row ${row.decision.rule}: ${row.decision.reason} · ${row.decision.answer}`
+              : "No recorded attendance day; roster/schedule facts",
+          }).map(([key, value]) => (
+            <div key={key}>
+              <dt>{key}</dt>
+              <dd>{value || "Blank"}</dd>
+            </div>
+          ))}
+        </dl>
+      ))}
+      {!dates.length && (
+        <p className="quiet">
+          This flag uses the facts shown above rather than a recorded attendance
+          day.
+        </p>
+      )}
+    </details>
+  );
+}

@@ -34,6 +34,8 @@ const fields = {
     ncnsStreak: "NCNS Streak",
     missing: "Missing After Compensation",
     tlComment: "TL Comment",
+    leave: "Half leave",
+    wfmComment: "WFM Commen",
   },
   MTD: {
     leader: "Team Leader",
@@ -86,9 +88,16 @@ function mapColumns(tab: PasteTab, headers: Cell[], reportOnly: boolean) {
   for (const [field, header] of Object.entries(fields[tab])) {
     if (reportOnly && field !== "code") continue;
     const matches = headers.flatMap((value, i) =>
-      labelOf(String(value)) === labelOf(header) ? [i] : [],
+      labelOf(String(value)) === labelOf(header) ||
+      (field === "wfmComment" && labelOf(String(value)) === "wfm comment")
+        ? [i]
+        : [],
     );
-    if (field === "tlComment" && matches.length === 0) continue;
+    if (
+      ["tlComment", "leave", "wfmComment"].includes(field) &&
+      matches.length === 0
+    )
+      continue;
     if (
       matches.length !== 1 ||
       (tab === "Attendance" ? pastePrivateHeader : privateHeader)(
@@ -244,7 +253,22 @@ export async function readAttendancePasteTabs(
         row[field] = values[index - columns[0][1]];
     }
   }
-  return plans.map(({ tab, headers }, i) => ({
+  return plans.map(({ tab, headers, selected }, i) => ({
+    warnings:
+      tab === "Attendance" && !reportOnly
+        ? [
+            ...(!selected.has("leave")
+              ? [
+                  "Attendance: Half leave column is missing; syncing without it.",
+                ]
+              : []),
+            ...(!selected.has("wfmComment")
+              ? [
+                  "Attendance: WFM Commen column is missing; syncing without it.",
+                ]
+              : []),
+          ]
+        : [],
     tab,
     headers: csvHeaders(headers),
     rows: rows[i].filter((row) => String(row.code ?? "").trim()),

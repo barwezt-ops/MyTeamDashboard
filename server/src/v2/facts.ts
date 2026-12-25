@@ -9,6 +9,8 @@ export type DayFacts = {
   status: Status;
   raw: string;
   correction?: Correction;
+  effective?: AttendanceDay["effective"];
+  wfmBreak?: number | null;
   /** Minutes late, or null when the source does not report it. */
   late: number | null;
   wfmLate?: number | null;
@@ -23,7 +25,7 @@ export type DayFacts = {
   shift: string | null;
   login: string | null;
   logout: string | null;
-  /** The source's running NCNS count on that day. */
+  /** Consecutive effective NCNS days, recomputed from dated facts. */
   ncnsStreak: number | null;
 };
 
@@ -33,36 +35,62 @@ const clock = (value: unknown) =>
     ? value.slice(0, 5).padStart(5, "0")
     : null;
 
-const count = (value: unknown) =>
-  /^\d+(?:\.\d+)?$/.test(String(value ?? "")) ? Number(value) : null;
-
 export function dayFacts(
   row: AttendanceDay,
   details: Record<string, unknown> | undefined,
   breakLabel: string,
 ): DayFacts {
   const wfmLate = minutes(details?.lateness);
+  const wfmBreak = minutes(details?.breakOver);
+  // A first-half leave explains a late start. A second-half one does not.
+  const lateExcused =
+    /^1st half/i.test(row.effective?.halfLeave ?? "") && workStatus(row.status);
   const wfmMissing = minutes(row.correction?.wfmMissing ?? row.missing);
-  if (row.correction?.state === "corrected" && !workStatus(row.status))
+  if (
+    [
+      "PTO",
+      "UPL",
+      "Sick",
+      "Casual",
+      "Off Day",
+      "Inactive",
+      "Not Hired",
+      "On Hold",
+    ].includes(row.status) ||
+    row.effective?.rule === 2 ||
+    (row.correction?.state === "corrected" && !workStatus(row.status))
+  )
     details = undefined;
   const raw = labelOf(row.raw);
   const breakExceeded =
+    !row.correction?.waivers?.break &&
     labelOf(String(details?.exceeded ?? "")) === labelOf(breakLabel);
   return {
     date: row.date,
     status: row.status,
     raw: row.raw,
+    ...(row.effective ? { effective: row.effective } : {}),
     ...(row.correction ? { correction: row.correction } : {}),
-    late: row.correction?.waivers?.late ? 0 : minutes(details?.lateness),
+    late:
+      row.correction?.waivers?.late || lateExcused
+        ? 0
+        : minutes(details?.lateness),
     missing: row.correction?.waivers?.missing ? 0 : minutes(row.missing),
-    ...(row.correction?.waivers ? { wfmLate, wfmMissing } : {}),
+    ...(row.correction?.waivers ? { wfmLate, wfmMissing, wfmBreak } : {}),
     breakExceeded,
     breakMinutes: (breakExceeded && minutes(details?.breakOver)) || null,
-    absence: raw === "ncns" ? "NCNS" : raw === "awol" ? "AWOL" : null,
+    absence:
+      row.status !== "Absent"
+        ? null
+        : raw === "ncns"
+          ? "NCNS"
+          : raw === "awol"
+            ? "AWOL"
+            : null,
     shift: clock(details?.scheduledShift),
     login: clock(details?.login),
     logout: clock(details?.logout),
-    ncnsStreak: count(details?.ncnsStreak),
+    ncnsStreak: null,
   };
 }
 
@@ -71,6 +99,9 @@ export function waiverLabels(day: DayFacts) {
   return [
     ...(day.correction?.waivers?.late
       ? [`${day.wfmLate ?? 0}m late · waived per TL comment`]
+      : []),
+    ...(day.correction?.waivers?.break
+      ? [`${day.wfmBreak ?? 0}m break · waived per TL comment`]
       : []),
     ...(day.correction?.waivers?.missing
       ? [`${day.wfmMissing ?? 0}m missing · waived per TL comment`]
@@ -105,7 +136,8 @@ const disqualifying: Status[] = [
   "2nd Half Forced UPL",
 ];
 export const isDisqualifyingAbsence = (day: DayFacts) =>
-  disqualifying.includes(day.status);
+  disqualifying.includes(day.status) ||
+  !!(day.effective?.halfLeave && /upl/i.test(day.effective.halfLeave));
 export const breaksPerfectAttendance = (day: DayFacts) =>
   isLate(day) ||
   isMissing(day) ||

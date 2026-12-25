@@ -6,6 +6,7 @@ export function commentStatus(
   note: string,
   map: Record<string, Status>,
   wfmStatus: Status = "Unknown",
+  wfmRaw?: string,
 ) {
   if (!note.trim()) return { label: null, status: null, explained: false };
   let remaining = labelOf(note);
@@ -18,7 +19,12 @@ export function commentStatus(
       "gu",
     );
     remaining = remaining.replace(match, () => {
-      if (map[label] !== wfmStatus) found.add(label);
+      if (
+        wfmRaw === undefined
+          ? map[label] !== wfmStatus
+          : label !== labelOf(wfmRaw)
+      )
+        found.add(label);
       return " ";
     });
   }

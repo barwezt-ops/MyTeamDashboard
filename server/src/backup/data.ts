@@ -206,7 +206,11 @@ function flatOwner(owner: Rows["owner"]) {
           ? row.id
           : "coaching_id" in row
             ? row.coaching_id
-            : row.key),
+            : "label" in row
+              ? row.label
+              : "code" in row
+                ? row.code
+                : row.key),
       value: row,
     })),
   );

@@ -1,6 +1,7 @@
 import { syncCallStats } from "../v2/callSource.js";
 import { syncIncidents } from "../v2/incidents.js";
 import { readSettings } from "../v2/settings.js";
+import { statusLabels } from "../db/statusLabels.js";
 import { syncQueues, syncQa } from "../v2/sources.js";
 import type { Config, SourceKey } from "../config.js";
 import type { Env } from "../env.js";
@@ -32,6 +33,7 @@ import {
 } from "./attendancePreview.js";
 import {
   attendancePastePreview,
+  effectivePasteRecords,
   attendancePasteStale,
   loadAttendancePaste,
   mtdDailyMismatch,
@@ -94,7 +96,8 @@ export function createSync(
       const { agents, warnings } = parseMaster(rows, config, date);
       const week = plusDays(date, -weekday(date));
       db.transaction(() => {
-        const updates = rosterChanges(agentsOf(db), agents);
+        // Compare source roster state before any owner departure can apply.
+        const updates = rosterChanges(agentsOf(db, null), agents);
         const stamp = now().toISOString();
         for (const agent of updates.agents) saveAgent(db, agent, stamp);
         db.prepare("DELETE FROM roster_snapshots WHERE week_of=?").run(week);
@@ -138,7 +141,11 @@ export function createSync(
   const attendance = (date: string, range: Window) =>
     runner.runStep("attendance", async () => {
       if (usesPaste) {
-        const paste = await loadAttendancePaste(config, dataDir, agentsOf(db));
+        const paste = await loadAttendancePaste(
+          { ...config, statusMap: statusLabels(db, config.statusMap) },
+          dataDir,
+          agentsOf(db),
+        );
         const { cycleStartDay } = readSettings(
           db,
           config.coachingCycleStartDay,
@@ -326,7 +333,11 @@ export function createSync(
     if (usesPaste) {
       const date = today(),
         range = window(date);
-      const paste = await loadAttendancePaste(config, dataDir, agentsOf(db));
+      const paste = await loadAttendancePaste(
+        { ...config, statusMap: statusLabels(db, config.statusMap) },
+        dataDir,
+        agentsOf(db),
+      );
       const summary = attendancePastePreview(
         paste,
         {
@@ -339,7 +350,14 @@ export function createSync(
       return db.transaction(() => ({
         ...summarizeParsedAttendance(
           db,
-          { ...summary, records: paste.records, dates: paste.dates },
+          {
+            ...summary,
+            records: effectivePasteRecords(paste, {
+              ...config,
+              statusMap: statusLabels(db, config.statusMap),
+            }),
+            dates: paste.dates,
+          },
           config,
           date,
           range,

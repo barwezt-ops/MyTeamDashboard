@@ -18,7 +18,8 @@ export function d5(ctx: RuleContext) {
       return [
         finding(agent.code, ctx.today, "D5", "Not on schedule", "roster"),
       ];
-    if (!agent.active && scheduled)
+    // Someone the owner marked as left is expected to be gone from the roster.
+    if (!agent.active && scheduled && !ctx.departedCodes?.includes(agent.code))
       return [
         finding(
           agent.code,

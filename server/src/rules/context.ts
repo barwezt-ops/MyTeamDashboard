@@ -15,6 +15,10 @@ export interface RuleContext {
   today: string;
   from: string;
   attendanceEnabled: boolean;
+  latestPasteCodes?: string[];
+  latestPasteDate?: string;
+  attendanceExclusions?: string[];
+  departedCodes?: string[];
 }
 export type Finding = Pick<
   Discrepancy,

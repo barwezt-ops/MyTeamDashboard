@@ -99,6 +99,12 @@ const thresholds = [
     "Urgent at or above",
     1,
   ],
+  [
+    "ignoreMissingUnder",
+    "Ignore missing time under __ minutes",
+    "Review list only; totals stay the same",
+    0,
+  ],
   ["missingMinutes", "Missing minutes in a cycle", "Urgent at or above", 1],
   ["missingDays", "Days with missing time", "Urgent at or above", 1],
   ["missingWindowDays", "…within the last days", "Window ending yesterday", 1],

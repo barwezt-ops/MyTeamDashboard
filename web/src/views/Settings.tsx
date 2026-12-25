@@ -24,6 +24,7 @@ import {
 import { SegmentedControl } from "../components/design";
 import { useHead } from "../v2/context";
 import { OwnerSettings } from "./OwnerSettings";
+import { AttendanceExclusions, Departures } from "../v2/AttendanceReview";
 import { StatusMap } from "./StatusMap";
 
 function result(run: SyncRun | null | undefined) {
@@ -333,6 +334,8 @@ export function Settings({
         )}
       </Section>
       <StatusMap />
+      <AttendanceExclusions />
+      <Departures />
       <Section title="Source configuration">
         <details className="panel-body">
           <summary>View configuration</summary>

@@ -1,5 +1,4 @@
 import {
-  absence,
   dateAllowed,
   dayKey,
   finding,
@@ -14,7 +13,9 @@ export function d2(ctx: RuleContext) {
     return dateAllowed(ctx, actual.date) &&
       row?.status === "Scheduled" &&
       !skip(row, actual) &&
-      absence.has(actual.status)
+      actual.status === "Absent" &&
+      !actual.effective?.unknownLeave &&
+      (actual.correction?.state !== "explained" || !!actual.correction.warning)
       ? [
           finding(
             actual.code,

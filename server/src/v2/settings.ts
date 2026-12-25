@@ -2,6 +2,10 @@
 // owner has set: three or more lateness incidents in a cycle.
 import { callPreferencesSchema, appendCallChoices } from "./callPreferences.js";
 import { z } from "zod";
+import {
+  attendancePreferencesSchema,
+  attendancePreferences,
+} from "./attendancePreferences.js";
 import type { Db } from "../db/db.js";
 import { coachingTypes, followUpStates, measures, reasons } from "./choices.js";
 
@@ -10,6 +14,7 @@ import { coachingLists } from "./coachingTemplate.js";
 const count = z.number().int().positive().nullable().default(null);
 const fields = z.strictObject({
   ...callPreferencesSchema.shape,
+  ...attendancePreferencesSchema.shape,
   excludedFinalStatuses: z
     .array(z.string().trim().min(1).max(200))
     .max(100)
@@ -133,6 +138,7 @@ export function readSettings(db: Db, cycleStartDay = 21): V2Settings {
     ...(row ? JSON.parse(row.value) : { cycleStartDay }),
     ...(preferences ? JSON.parse(preferences.value) : {}),
     ...(calls ? JSON.parse(calls.value) : {}),
+    ...attendancePreferences(db),
   });
   // A saved call-preferences row marks the one-time list addition. Later owner edits stay intact.
   if (!calls) result.coachingLists = appendCallChoices(result.coachingLists);
@@ -143,6 +149,7 @@ export function saveSettings(db: Db, settings: V2Settings) {
   const {
     coachingLists,
     followUpDays,
+    ignoreMissingUnder,
     callTargets,
     callMinDays,
     callMinCalls,
@@ -150,6 +157,9 @@ export function saveSettings(db: Db, settings: V2Settings) {
     ...legacy
   } = validated;
   db.transaction(() => {
+    db.prepare(
+      "INSERT INTO attendance_preferences VALUES(1,?) ON CONFLICT(id) DO UPDATE SET value=excluded.value",
+    ).run(JSON.stringify({ ignoreMissingUnder }));
     db.prepare(
       "INSERT INTO owner_settings(key,value) VALUES ('v2',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
     ).run(JSON.stringify(legacy));

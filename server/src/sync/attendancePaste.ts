@@ -1,4 +1,5 @@
 import { createHash } from "node:crypto";
+import { effectiveDay } from "../parse/effectiveDay.js";
 import { commentStatus } from "../parse/commentStatus.js";
 import { mtdNotPasted, mtdDifferentCycle } from "../api/dto.js";
 import type {
@@ -203,6 +204,7 @@ export function prepareAttendancePaste(
       text(row.tlComment),
       config.statusMap,
       parseStatus(text(row.status), config.statusMap).status,
+      text(row.status),
     ),
   }));
   const dates = [...new Set(records.map((row) => row.date))].sort();
@@ -221,6 +223,10 @@ export function prepareAttendancePaste(
         details,
         snapshots,
         comments,
+        rowContext: checkedAttendance.rows.map((row) => [
+          row.leave ?? "",
+          row.wfmComment ?? "",
+        ]),
         warnings,
         mtdCodes,
       }),
@@ -231,6 +237,14 @@ export function prepareAttendancePaste(
     records,
     details,
     comments,
+    contexts: checkedAttendance.rows.map((row) => ({
+      code: codeOf(text(row.code)),
+      date: pasteDate(row.date, config.dateOrder)!,
+      leave: text(row.leave),
+      leaveStatus: parseStatus(text(row.leave), config.statusMap).status,
+      wfmComment: text(row.wfmComment),
+    })),
+    sourceWarnings: [] as string[],
     dates,
     snapshots,
     mtdCodes,
@@ -257,7 +271,10 @@ export async function loadAttendancePaste(
     false,
     request,
   );
-  return prepareAttendancePaste(attendance.rows, mtd.rows, config, agents);
+  return {
+    ...prepareAttendancePaste(attendance.rows, mtd.rows, config, agents),
+    sourceWarnings: attendance.warnings,
+  };
 }
 
 type Paste = ReturnType<typeof prepareAttendancePaste>;
@@ -289,6 +306,10 @@ export function storeAttendancePaste(
       for (const row of paste.records) record.run({ ...row, now });
       for (const row of paste.details)
         detail.run(row.code, row.date, JSON.stringify(row.fields));
+      const context = db.prepare(
+        "INSERT OR REPLACE INTO attendance_row_context VALUES (@code,@date,@leave,@leaveStatus,@wfmComment)",
+      );
+      for (const row of paste.contexts) context.run(row);
       const removeComment = db.prepare(
         "DELETE FROM attendance_sheet_comments WHERE code=? AND date=?",
       );
@@ -346,6 +367,9 @@ export function storeAttendancePaste(
             ? null
             : mtdNotPasted,
         warnings: paste.warnings,
+        sourceWarnings: paste.sourceWarnings,
+        latestCodes: [...new Set(paste.records.map((row) => row.code))],
+        latestDate: paste.dates.at(-1),
       }),
     );
     if (differentCycle)
@@ -435,6 +459,44 @@ export function attendancePasteStale(db: Db, now: Date) {
   return !!last && now.getTime() - Date.parse(last.lastChangedAt) > dayMs;
 }
 
+export function effectivePasteRecords(paste: Paste, config: Config) {
+  const comments = new Map(
+    paste.comments.map((row) => [row.code + "|" + row.date, row]),
+  );
+  const contexts = new Map(
+    paste.contexts.map((row) => [row.code + "|" + row.date, row]),
+  );
+  const details = new Map(
+    paste.details.map((row) => [row.code + "|" + row.date, row.fields]),
+  );
+  return paste.records.map((row) => {
+    const key = row.code + "|" + row.date,
+      comment = comments.get(key),
+      fields = details.get(key);
+    return effectiveDay(
+      row,
+      comment?.note
+        ? {
+            source: "sheet",
+            note: comment.note,
+            label: comment.label,
+            status: comment.status,
+            ...(comment.ambiguous
+              ? { warning: "names more than one status, not corrected" }
+              : {}),
+          }
+        : undefined,
+      {
+        ...contexts.get(key)!,
+        login: fields?.login as string | null,
+        logout: fields?.logout as string | null,
+        tlComment: comment?.note,
+      },
+      config.statusMap,
+    );
+  });
+}
+
 export function attendancePastePreview(
   paste: Paste,
   config: Config,
@@ -443,7 +505,7 @@ export function attendancePastePreview(
   const statusCounts: Record<string, number> = {};
   const rawStatusMap: Record<string, string> = {};
   const mtdStatusCounts: Record<string, number> = {};
-  for (const row of paste.records) {
+  for (const row of effectivePasteRecords(paste, config)) {
     statusCounts[row.status] = (statusCounts[row.status] ?? 0) + 1;
     if (row.raw && row.status !== "Unknown") rawStatusMap[row.raw] = row.status;
   }
@@ -459,7 +521,9 @@ export function attendancePastePreview(
     invalidDateRows: 0,
     records: paste.records.length,
     dateRange: { from: paste.dates[0], to: paste.dates.at(-1)! },
-    sampleStatuses: [...new Set(paste.records.map((row) => row.status))],
+    sampleStatuses: [
+      ...new Set(effectivePasteRecords(paste, config).map((row) => row.status)),
+    ],
     statusCounts,
     rawStatusMap,
     halfDayStatuses: halfDayStatuses.filter((status) => statusCounts[status]),
@@ -468,6 +532,7 @@ export function attendancePastePreview(
     cycle: coachingCycle(paste.dates.at(-1)!, config.coachingCycleStartDay),
     currentCycle: coachingCycle(today, config.coachingCycleStartDay),
     warnings: [
+      ...paste.sourceWarnings,
       ...(paste.unknownCodes.length
         ? [
             paste.unknownCodes.length +
@@ -497,6 +562,9 @@ export function pasteDiagnostics(db: Db) {
         mtdAvailable: boolean;
         mtdMessage?: string | null;
         warnings: AttendanceCellWarning[];
+        sourceWarnings?: string[];
+        latestCodes?: string[];
+        latestDate?: string;
       })
     : null;
 }

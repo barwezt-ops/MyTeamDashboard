@@ -54,11 +54,9 @@ function context(): RuleContext {
 }
 it("evaluates D1 through D7 with date and exclusion guards", () => {
   const ctx = context();
-  expect(d1(ctx).map((row) => row.code)).toEqual(["99002"]);
+  expect(d1(ctx).map((row) => row.code)).toEqual(["99002", "99004", "99005"]);
   expect(d1({ ...ctx, attendance: [] })).toEqual([]);
-  expect(d2(ctx)[0]?.missing).toBe(
-    "Schedule shows 15:45, attendance shows Casual",
-  );
+  expect(d2(ctx)).toEqual([]);
   expect(d3(ctx)[0]?.code).toBe("99003");
   expect(d4(ctx).map((row) => row.missing)).toEqual(["Missing hours"]);
   expect(d5(ctx).map((row) => [row.code, row.missing])).toEqual([
@@ -67,7 +65,12 @@ it("evaluates D1 through D7 with date and exclusion guards", () => {
   ]);
   expect(d5({ ...ctx, scheduleMembers: null })).toEqual([]);
   expect(d6(ctx).map((row) => row.code)).toEqual(["99005"]);
-  expect(d7(ctx)[0]).toMatchObject({
+  expect(d7(ctx)).toEqual([]);
+  const returning = {
+    ...ctx,
+    attendance: ctx.attendance.filter((row) => row.code !== "99001"),
+  };
+  expect(d7(returning)[0]).toMatchObject({
     severity: "info",
     missing: "Confirm return (was Sick yesterday)",
   });
@@ -110,7 +113,9 @@ it("dedupes findings, keeps comments and resolves only open findings when correc
   db.prepare(
     "UPDATE discrepancies SET tl_comment='recorded' WHERE rule_id='D6'",
   ).run();
-  db.prepare("UPDATE discrepancies SET state='ack' WHERE rule_id='D7'").run();
+  db.prepare(
+    "INSERT INTO discrepancies(id,code,date,rule_id,state) VALUES ('99001|2026-11-21|D7','99001','2026-11-21','D7','ack')",
+  ).run();
   runRules(
     db,
     {

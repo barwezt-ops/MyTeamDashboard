@@ -1,5 +1,7 @@
 // Composes the V2 read model from synced data and owner records. It covers the
 // owner's team only.
+import { statusLabels } from "../db/statusLabels.js";
+import { statusMapView } from "./statusMap.js";
 import { readCallDays } from "./callSource.js";
 import {
   compareCalls,
@@ -105,6 +107,7 @@ export function dashboardData(
   today: string,
   asOf = today,
 ) {
+  config = { ...config, statusMap: statusLabels(db, config.statusMap) };
   const settings = readSettings(db, config.coachingCycleStartDay);
   const cycle = cycleInfo(asOf, today, settings.cycleStartDay);
   const prior = previousCycle(cycle, settings.cycleStartDay);
@@ -113,7 +116,9 @@ export function dashboardData(
   const yesterday = plusDays(today, -1);
   const breakLabel = config.sources.attendance.paste?.breakExceededLabel;
 
-  const mine = agentsOf(db).filter((agent) => agent.ownerGroup === "mine");
+  const mine = agentsOf(db, asOf).filter(
+    (agent) => agent.ownerGroup === "mine",
+  );
   const codes = new Set(mine.map((agent) => agent.code));
   const team = <T extends { code: string }>(rows: T[]) =>
     rows.filter((row) => codes.has(row.code));
@@ -273,9 +278,12 @@ export function dashboardData(
       patterns,
     };
     const unexplained = (rows: DayFacts[]) =>
-      rows.filter((day) => day.correction?.state !== "explained");
+      rows.filter(
+        (day) =>
+          day.correction?.state !== "explained" || !!day.correction.warning,
+      );
     const explained = current.filter(
-      (day) => day.correction?.state === "explained",
+      (day) => day.correction?.state === "explained" && !day.correction.warning,
     );
     const actionable = [
       ...callCandidates(code, calls, callRows, agent.active),
@@ -320,10 +328,17 @@ export function dashboardData(
       })),
     ];
     for (const flag of flags) {
+      flag.dates = [
+        ...new Set(
+          flag.facts
+            .map((fact) => fact.slice(0, 10))
+            .filter((date) => /^\d{4}-\d{2}-\d{2}$/.test(date)),
+        ),
+      ];
       const provenance = days
         .filter(
           (day) =>
-            day.correction &&
+            (day.correction || day.effective?.halfLeave) &&
             flag.facts.some((fact) => fact.startsWith(day.date)),
         )
         .map((day) => `${day.date}: ${attendanceLabel(day)}`);
@@ -401,6 +416,25 @@ export function dashboardData(
       .flatMap((agent) => agent.flags)
       .filter((flag) => flag.state !== "explained"),
   );
+  const unknown = statusMapView(db, config).unmapped;
+  for (const label of [
+    ...new Set(unknown.map((row) => row.label.toLowerCase())),
+  ]) {
+    const agent = agents.find((row) => row.active);
+    if (agent)
+      flags.push({
+        id: `status-map|${label}`,
+        code: agent.code,
+        kind: "status-map",
+        href: "/settings#status-labels",
+        severity: "LATER",
+        reason: `Leave/status: ${label}, not mapped yet`,
+        detail: "One label to map for the team",
+        action: "Map it",
+        token: label,
+        facts: [label],
+      });
+  }
   return {
     today,
     yesterday,

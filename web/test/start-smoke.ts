@@ -18,6 +18,7 @@ import {
   teamConfig,
   TEAM_NOW,
 } from "../../fixtures/team.js";
+import { refreshAttendanceRules } from "../../server/dist.test/rules/index.js";
 import { createApp } from "../../server/dist.test/index.js";
 
 process.env.PORT = "3210";
@@ -109,6 +110,32 @@ createApp(
   createSync(correctionsDb, team, "fixture", () => new Date(TEAM_NOW)),
 ).listen(3213, "127.0.0.1");
 createServer((request, response) => {
+  if (request.method === "POST" && request.url === "/missing-agent-fixture") {
+    resetTeam(correctionsDb);
+    const codes = correctionsDb
+      .prepare("SELECT code FROM agents WHERE code<>'99101'")
+      .pluck()
+      .all();
+    correctionsDb
+      .prepare(
+        "UPDATE attendance_paste_state SET diagnostics=json_set(diagnostics,'$.latestCodes',json(?),'$.latestDate','2026-11-25')",
+      )
+      .run(JSON.stringify(codes));
+    refreshAttendanceRules(correctionsDb, "2026-11-26", true);
+  }
+  if (request.method === "POST" && request.url === "/effective-day-fixture") {
+    resetTeam(correctionsDb);
+    correctionsDb
+      .prepare(
+        "UPDATE attendance_days SET raw='NCNS',status='Absent',missing='08:00:00' WHERE code='99105' AND date='2026-11-25'",
+      )
+      .run();
+    correctionsDb
+      .prepare(
+        "INSERT OR REPLACE INTO attendance_row_context VALUES ('99105','2026-11-25','Annual','PTO','')",
+      )
+      .run();
+  }
   if (request.method === "POST" && request.url === "/waivers-fixture") {
     resetTeam(correctionsDb);
     correctionsDb

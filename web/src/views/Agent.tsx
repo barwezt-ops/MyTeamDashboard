@@ -1,3 +1,4 @@
+import { Why } from "../v2/Why";
 import { Calls } from "../v2/Calls";
 import { MarkCoached, UndoCoaching } from "../v2/coachingOutside";
 import {
@@ -210,6 +211,7 @@ function Calendar({ view }: { view: Profile }) {
         {day && (
           <div className="day-card" role="status">
             <strong>{shortDate(day.date)}</strong>
+            <Why code={view.agent.code} dates={[day.date]} />
             <dl className="day-details">
               {day.details.map(([label, value], index) => (
                 <div key={label + index}>
@@ -485,6 +487,7 @@ function Details({ view, drawer }: { view: Profile; drawer: boolean }) {
                     )}
                   </strong>
                   <small>{flag.detail}</small>
+                  <Why code={view.agent.code} dates={flag.dates ?? []} />
                 </div>
                 {flag.state !== "explained" && (
                   <button
@@ -577,6 +580,7 @@ function Details({ view, drawer }: { view: Profile; drawer: boolean }) {
                   <td>{row.ruleId}</td>
                   <td>
                     {row.missing || "—"}
+                    <Why code={view.agent.code} dates={[row.date]} />
                     {row.attendanceLabel && (
                       <small className="correction-note">
                         {row.attendanceLabel}
