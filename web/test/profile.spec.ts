@@ -10,26 +10,29 @@ test("agent profile: facts, documents, notes, follow-ups and dismissal", async (
   test.setTimeout(90_000);
   const clean = await openTeam(page, "/agent/99103");
   await expect(
-    page.getByRole("heading", { name: "Riley", exact: true }),
+    page.getByRole("heading", { name: "Riley V.", exact: true }),
   ).toBeVisible();
   for (const title of [
     "Open flags",
     "Cycle scorecard",
     "This cycle, day by day",
     "Last 6 cycles",
-    "Patterns",
     "Coaching timeline",
     "Private notes",
-    "Discrepancy history",
   ])
     await expect(
       page.getByRole("heading", { name: title, exact: true }),
     ).toBeVisible();
+  // Sections with nothing in them share one line instead of a panel each.
+  await expect(page.getByText(/^Nothing recorded: /)).toContainText(
+    "repeating pattern, discrepancies",
+  );
   await reviewScreen(page, info, "phase-5-profile");
 
   await page.getByRole("button", { name: /^25 Nov: / }).click();
   await expect(page.locator(".day-card")).toContainText("Login");
 
+  await page.getByRole("button", { name: /^More for/ }).click();
   await page.getByRole("button", { name: "MPR prep" }).click();
   const mpr = page.getByRole("dialog", { name: "MPR prep" });
   await expect(mpr.getByLabel("Text", { exact: true })).toHaveValue(
@@ -39,6 +42,7 @@ test("agent profile: facts, documents, notes, follow-ups and dismissal", async (
   await mpr.getByRole("button", { name: "Copy" }).click();
   await expect(mpr.getByRole("status")).toHaveText("Copied.");
   await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: /^More for/ }).click();
   await page.getByRole("button", { name: "Draft escalation" }).click();
   await expect(
     page

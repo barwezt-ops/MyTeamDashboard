@@ -53,13 +53,12 @@ test("Calls Home, Team picker and sorting, source range and suggested coaching t
 }, info) => {
   test.setTimeout(240000);
   const clean = await openTeam(page, "/", "/calls-fixture");
-  const card = page.locator("section").filter({
-    has: page.getByRole("heading", {
-      name: "Calls \u00b7 this cycle",
-      exact: true,
-    }),
-  });
-  await expect(card).toContainText("Answered");
+  const card = page
+    .locator("section")
+    .filter({ has: page.getByRole("heading", { name: "This cycle so far" }) })
+    .locator("dl > div")
+    .filter({ hasText: "Missed calls" });
+  await expect(card).toContainText("AHT");
   await expect(card.getByRole("link")).toHaveCount(1);
   await reviewScreen(page, info, "calls-home");
   await card.getByRole("link").first().click();

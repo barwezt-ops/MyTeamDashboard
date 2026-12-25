@@ -25,7 +25,7 @@ test("breaks and roaming: cascade flag, profile, Team counts, grid, prep, source
   await section.screenshot({ path: info.outputPath("incidents-profile.png") });
   await page.goto("/");
   await expect(
-    page.getByText("Cascade to agent", { exact: true }),
+    page.getByText("Roaming violation not cascaded yet", { exact: true }),
   ).toBeVisible();
   await page.screenshot({ path: info.outputPath("incidents-home.png") });
   await page.goto("/team");
@@ -85,6 +85,10 @@ test("breaks and roaming: cascade flag, profile, Team counts, grid, prep, source
   });
   await expect(source).toContainText("Succeeded");
   await source.screenshot({ path: info.outputPath("incidents-source.png") });
+  await page
+    .getByRole("link", { name: "Attendance", exact: true })
+    .last()
+    .click();
   const exclusions = page.locator("#excluded-final-statuses");
   await exclusions.screenshot({
     path: info.outputPath("incidents-exclusions.png"),

@@ -262,7 +262,7 @@ test("coaching v2: chips, email, edit, outside coaching and settings", async ({
     page.getByLabel("What could be better", { exact: true }),
   ).toHaveValue(/^This is a follow-up to our coaching on/);
   await reviewScreen(page, info, "coaching-v2-followup");
-  await page.goto("/settings");
+  await page.goto("/settings#coaching-lists");
   const settings = page.locator("#coaching-lists");
   await expect(
     settings.getByRole("heading", { name: "Coaching lists", exact: true }),
@@ -291,7 +291,7 @@ test("coaching v2: chips, email, edit, outside coaching and settings", async ({
 test("settings preserve the next edit when the post-save refresh arrives late", async ({
   page,
 }) => {
-  const clean = await openTeam(page, "/settings");
+  const clean = await openTeam(page, "/settings#thresholds");
   const window = page.getByLabel("\u2026within the last days");
   await expect(window).toHaveValue("5");
   let release!: () => void, held!: () => void;

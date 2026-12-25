@@ -112,7 +112,6 @@ export function ClearBefore() {
   const { run, busy, error } = useAct();
   return (
     <form
-      className="toolbar"
       onSubmit={(event) => {
         event.preventDefault();
         if (count === null)
@@ -169,7 +168,12 @@ export function UnreadComments() {
   return (
     <Section
       title="Couldn't read"
-      action={<span className="panel-note">{result.data.length} comments</span>}
+      action={
+        <span className="panel-note">
+          {result.data.length}{" "}
+          {result.data.length === 1 ? "comment" : "comments"}
+        </span>
+      }
     >
       {error && <ErrorNotice>{error}</ErrorNotice>}
       <ul className="unread-list panel-body">
@@ -233,7 +237,7 @@ export function ActivityLog() {
   return (
     <div id="activity">
       <Section title="Activity">
-        <div className="toolbar">
+        <div className="toolbar panel-toolbar">
           <label>
             <span>Agent</span>
             <select value={code} onChange={(e) => setCode(e.target.value)}>

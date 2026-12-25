@@ -19,7 +19,7 @@ import {
   documentationTable,
   coachingExport,
 } from "../../../server/src/v2/documents";
-import { shortDate } from "../../../server/src/v2/templates";
+import { plural, shortDate } from "../../../server/src/v2/templates";
 import { api } from "../api";
 import { Avatar, ProgressRing, SegmentedControl } from "../components/design";
 import { DataTable, Empty, ErrorNotice, Section } from "../components/ui";
@@ -90,48 +90,64 @@ function Overview({ view, go }: { view: CoachingView; go: Go }) {
           <ul className="agent-cards">
             {view.agents.map((agent) => (
               <li key={agent.code}>
-                <Person name={agent.name} code={agent.code} />
-                <div
-                  className="coaching-bars"
-                  role="img"
-                  aria-label={`${agent.done} of ${totals.target} coachings`}
-                >
-                  {Array.from({ length: totals.target }, (_, i) => (
-                    <i key={i} className={i < agent.done ? "done" : ""} />
-                  ))}
-                  <span>
-                    {agent.done} of {totals.target}
-                  </span>
+                <div className="agent-who">
+                  <Person name={agent.name} code={agent.code} />
+                  <small>
+                    {agent.last
+                      ? `Last ${shortDate(agent.last)}`
+                      : "Not coached yet"}
+                    {agent.flags
+                      ? ` · ${plural(agent.flags, "open flag")}`
+                      : ""}
+                  </small>
                 </div>
-                <span
-                  className={
-                    !agent.exempt && agent.done >= totals.target
-                      ? "tag good"
-                      : agent.behind
-                        ? "tag warn"
-                        : "tag"
-                  }
-                >
-                  {agent.exempt === "paused"
-                    ? "Paused"
-                    : agent.exempt === "excused"
-                      ? "Excused"
-                      : agent.done >= totals.target
-                        ? "Coached"
-                        : agent.behind
-                          ? "Due"
-                          : "On track"}
-                </span>
+                <div className="agent-pace">
+                  <div
+                    className="coaching-bars"
+                    role="img"
+                    aria-label={`${agent.done} of ${totals.target} coachings`}
+                  >
+                    {Array.from({ length: totals.target }, (_, i) => (
+                      <i key={i} className={i < agent.done ? "done" : ""} />
+                    ))}
+                    <span>
+                      {agent.done} of {totals.target}
+                    </span>
+                  </div>
+                  {(agent.exempt ||
+                    agent.behind ||
+                    agent.done >= totals.target) && (
+                    <span
+                      className={
+                        agent.exempt
+                          ? "tag"
+                          : agent.done >= totals.target
+                            ? "tag good"
+                            : "tag warn"
+                      }
+                    >
+                      {agent.exempt === "paused"
+                        ? "Paused"
+                        : agent.exempt === "excused"
+                          ? "Excused"
+                          : agent.exempt === "leaving"
+                            ? "Leaving?"
+                            : agent.done >= totals.target
+                              ? "Coached"
+                              : "Due"}
+                    </span>
+                  )}
+                </div>
                 <div
                   role="group"
                   aria-label="Suggested topics"
-                  className="button-row"
+                  className="chips agent-topics"
                 >
                   {agent.suggestedTopics.map((topic) => (
                     <button
                       key={topic}
                       type="button"
-                      className="secondary small"
+                      className="chip"
                       onClick={() =>
                         go("log", agent.code, {
                           topics: JSON.stringify([topic]),
@@ -142,19 +158,7 @@ function Overview({ view, go }: { view: CoachingView; go: Go }) {
                     </button>
                   ))}
                 </div>
-                <small>
-                  {agent.last
-                    ? `Last ${shortDate(agent.last)}`
-                    : "Not coached yet"}
-                  {agent.flags ? ` · ${agent.flags} open` : ""}
-                  {agent.behind ? " · behind pace" : ""}
-                </small>
-                <div className="button-row">
-                  <MarkCoached
-                    code={agent.code}
-                    today={view.today}
-                    name={agent.name}
-                  />
+                <div className="agent-actions">
                   <button
                     type="button"
                     className="secondary small"
@@ -171,6 +175,11 @@ function Overview({ view, go }: { view: CoachingView; go: Go }) {
                   >
                     Log
                   </button>
+                  <MarkCoached
+                    code={agent.code}
+                    today={view.today}
+                    name={agent.name}
+                  />
                 </div>
               </li>
             ))}
@@ -273,24 +282,26 @@ function PrepSheet({ code, go }: { code: string; go: Go }) {
           ))}
         </div>
       </Section>
-      <Section title="Linked evidence">
-        {prep.evidence.map((item) => (
-          <label className="check" key={item.id}>
-            <input
-              type="checkbox"
-              checked={evidence.includes(item.id)}
-              onChange={(e) =>
-                setEvidence((old) =>
-                  e.target.checked
-                    ? [...old, item.id]
-                    : old.filter((id) => id !== item.id),
-                )
-              }
-            />
-            {item.label}
-          </label>
-        ))}
-      </Section>
+      {!!prep.evidence.length && (
+        <Section title="Linked evidence">
+          {prep.evidence.map((item) => (
+            <label className="check" key={item.id}>
+              <input
+                type="checkbox"
+                checked={evidence.includes(item.id)}
+                onChange={(e) =>
+                  setEvidence((old) =>
+                    e.target.checked
+                      ? [...old, item.id]
+                      : old.filter((id) => id !== item.id),
+                  )
+                }
+              />
+              {item.label}
+            </label>
+          ))}
+        </Section>
+      )}
       <Section
         title="Questions to ask"
         action={
@@ -967,6 +978,9 @@ function FollowUps({ view, go }: { view: CoachingView; go: Go }) {
         const rows = view.followUps.filter((row) => row.group === group);
         const shown =
           group === "closed" ? [...rows].reverse().slice(0, 20) : rows;
+        // Empty groups say nothing unless there is nothing at all to follow up.
+        if (!rows.length && (view.followUps.length || group !== "overdue"))
+          return null;
         return (
           <Section
             key={group}
@@ -1012,10 +1026,14 @@ function FollowUps({ view, go }: { view: CoachingView; go: Go }) {
                         ? ["done"]
                         : row.group === "closed"
                           ? ["open"]
-                          : ["done", "kept", "not kept"]
+                          : ["kept", "not kept", "done"]
                       ).map((state) => {
                         const label =
                           state === "open" ? "Reopen" : `Mark ${state}`;
+                        const short =
+                          state === "open"
+                            ? "Reopen"
+                            : state[0].toUpperCase() + state.slice(1);
                         return (
                           <button
                             key={state}
@@ -1036,7 +1054,7 @@ function FollowUps({ view, go }: { view: CoachingView; go: Go }) {
                               )
                             }
                           >
-                            {label}
+                            {short}
                           </button>
                         );
                       })}
@@ -1413,7 +1431,26 @@ export function Coaching() {
             <PrepSheet key={known} code={known} go={go} />
           ) : (
             <Section title="Prep sheet">
-              <Empty>Choose an agent to pull their facts together.</Empty>
+              <p className="panel-intro">
+                Choose an agent to pull their facts together. Whoever needs it
+                most comes first.
+              </p>
+              <ul className="chips agent-picker">
+                {view.agents.map((agent) => (
+                  <li key={agent.code}>
+                    <button
+                      type="button"
+                      className="person"
+                      onClick={() => go("prep", agent.code)}
+                    >
+                      <span aria-hidden="true">
+                        <Avatar name={agent.name} code={agent.code} />
+                      </span>
+                      {agent.name}
+                    </button>
+                  </li>
+                ))}
+              </ul>
             </Section>
           )}
         </>

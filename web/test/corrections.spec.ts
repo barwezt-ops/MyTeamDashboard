@@ -27,7 +27,7 @@ test("waivers retain WFM minutes in grid, Home, profile and Settings", async ({
   await expect(page.locator(".day-card")).toContainText(
     "32m missing · waived per TL comment",
   );
-  await page.goto("/settings");
+  await page.goto("/settings?tab=attendance");
   const table = page.getByRole("table", { name: "Corrections", exact: true });
   await expect(table).toContainText("16m late · waived per TL comment");
   await expect(table).toContainText("32m missing · waived per TL comment");
@@ -44,7 +44,7 @@ test("sheet corrections across grid, Home, profile and Settings; app wins and un
   const corrected = page
     .locator(".attendance-grid button")
     .filter({ has: page.locator(".correction-mark") })
-    .filter({ hasText: "*" });
+    .and(page.getByRole("button", { name: /→/ }));
   await expect(corrected).toHaveCount(1);
   await corrected.click();
   const drawer = page.getByRole("dialog");
@@ -88,7 +88,7 @@ test("sheet corrections across grid, Home, profile and Settings; app wins and un
     .fill("Synthetic owner note kept locally.");
   await drawer.getByRole("button", { name: "Save correction" }).click();
   await expect(drawer).toHaveCount(0);
-  await page.goto("/settings");
+  await page.goto("/settings?tab=attendance");
   const table = page.getByRole("table", { name: "Corrections", exact: true });
   await expect(table).toContainText("NCNS → Sick · App correction");
   await expect(table).toContainText("Transport delay reported to the lead.");

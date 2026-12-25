@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { api } from "../api";
+import { fullDate } from "../../../server/src/v2/templates";
 import { ErrorNotice } from "../components/ui";
 import type { Decision } from "../../../server/src/parse/effectiveDay";
 type Facts = {
@@ -37,7 +38,7 @@ export function Why({ code, dates }: { code: string; dates: string[] }) {
       {facts?.map((row) => (
         <dl className="day-details" key={row.date}>
           {Object.entries({
-            Date: row.date,
+            Date: fullDate(row.date),
             "WFM status": row.wfmStatus,
             "Leave column": row.leave,
             "TL comment": row.tlComment,
@@ -47,14 +48,17 @@ export function Why({ code, dates }: { code: string; dates: string[] }) {
             Schedule: row.schedule,
             "My override": row.override,
             Decision: row.decision
-              ? `Row ${row.decision.rule}: ${row.decision.reason} · ${row.decision.answer}`
+              ? `${row.decision.reason} · ${row.decision.answer} (rule ${row.decision.rule})`
               : "No recorded attendance day; roster/schedule facts",
-          }).map(([key, value]) => (
-            <div key={key}>
-              <dt>{key}</dt>
-              <dd>{value || "Blank"}</dd>
-            </div>
-          ))}
+          })
+            // Empty cells say nothing, so only what is recorded is listed.
+            .filter(([, value]) => value && value !== "None")
+            .map(([key, value]) => (
+              <div key={key}>
+                <dt>{key}</dt>
+                <dd>{value}</dd>
+              </div>
+            ))}
         </dl>
       ))}
       {!dates.length && (

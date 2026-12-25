@@ -14,7 +14,7 @@ test("leave-column resolution, Why facts and editable status labels at desktop a
   await expect(drawer).toContainText("leave column");
   await drawer.getByText("Why?", { exact: true }).focus();
   await page.keyboard.press("Enter");
-  await expect(drawer).toContainText("Row 5: leave column");
+  await expect(drawer).toContainText(/leave column · .*\(rule 5\)/);
   await expect(drawer).toContainText("WFM status");
   await expectAccessible(page);
   await page.screenshot({
@@ -72,7 +72,7 @@ test("missing-agent exclusion disappears immediately and can be undone in Settin
     .getByRole("button", { name: "Not in my attendance sheet", exact: true })
     .click();
   await expect(row).toHaveCount(0);
-  await page.goto("/settings");
+  await page.goto("/settings?tab=attendance");
   await page
     .getByRole("button", { name: "Undo exclusion", exact: true })
     .click();
@@ -86,7 +86,7 @@ test("missing-agent exclusion disappears immediately and can be undone in Settin
   await leave.getByLabel("Last working day").fill("2026-11-20");
   await leave.getByRole("button", { name: "Mark as left" }).click();
   await expect(page.getByRole("status")).toContainText("Marked as left.");
-  await page.goto("/settings");
+  await page.goto("/settings?tab=coaching");
   await page.getByRole("button", { name: "Bring back", exact: true }).click();
   await expect(page.getByRole("status")).toContainText("Brought back.");
   await expect(page.getByText("Nobody is marked as left.")).toBeVisible();

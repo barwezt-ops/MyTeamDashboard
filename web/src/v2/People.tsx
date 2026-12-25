@@ -16,7 +16,7 @@ import { useShared, useView } from "./context";
 import { copy, tableHtml, tableText, type Table } from "./copy";
 import { useSave } from "./dialogs";
 
-type Person = {
+export type Person = {
   code: string;
   today: string;
   departure: Departure | null;
@@ -218,7 +218,7 @@ export function PauseDialog({
   );
 }
 
-function ExcuseDialog({
+export function ExcuseDialog({
   code,
   name,
   close,
@@ -336,16 +336,30 @@ function CopyLeaverEmail({ table }: { table: Table }) {
   );
 }
 
-/** Where one agent stands: left, paused or excused, with what to do about it. */
-export function PersonPanel({ code, name }: { code: string; name: string }) {
-  const result = useView<Person>(path("/v2/people", code));
-  const [dialog, setDialog] = useState<"" | "leave" | "pause" | "excuse">("");
+export const usePerson = (code: string) =>
+  useView<Person>(path("/v2/people", code));
+
+/** Left, paused, excused or added by hand. Nothing is shown otherwise. */
+export function PersonPanel({
+  code,
+  result,
+}: {
+  code: string;
+  result: ReturnType<typeof usePerson>;
+}) {
   const { save, busy, error } = useSave();
   const person = result.data;
   if (!person)
     return result.error ? (
       <ErrorNotice retry={result.reload}>{result.error}</ErrorNotice>
     ) : null;
+  if (
+    !person.departure &&
+    !person.pauses.length &&
+    !person.excused &&
+    !person.handAdded
+  )
+    return null;
   const { departure } = person;
   const check = (item: string, state: string) =>
     void save(
@@ -466,48 +480,9 @@ export function PersonPanel({ code, name }: { code: string; name: string }) {
                 Added by hand. The TEAM tab takes over when it lists this code.
               </p>
             )}
-            <div className="button-row">
-              <button
-                type="button"
-                className="secondary small"
-                onClick={() => setDialog("leave")}
-              >
-                Mark as left
-              </button>
-              <button
-                type="button"
-                className="secondary small"
-                onClick={() => setDialog("pause")}
-              >
-                Pause
-              </button>
-              {!person.excused && (
-                <button
-                  type="button"
-                  className="secondary small"
-                  onClick={() => setDialog("excuse")}
-                >
-                  Excuse from coaching
-                </button>
-              )}
-            </div>
           </>
         )}
       </div>
-      {dialog === "leave" && (
-        <LeaveDialog code={code} name={name} close={() => setDialog("")} />
-      )}
-      {dialog === "pause" && (
-        <PauseDialog
-          code={code}
-          name={name}
-          today={person.today}
-          close={() => setDialog("")}
-        />
-      )}
-      {dialog === "excuse" && (
-        <ExcuseDialog code={code} name={name} close={() => setDialog("")} />
-      )}
     </Section>
   );
 }

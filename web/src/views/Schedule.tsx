@@ -1,13 +1,21 @@
 // The owner's schedule: weekly patterns, one-off changes, day-off swaps and a
 // pasted block. It is a plan on this PC only; no sheet is changed.
-import { useState, type FormEvent, type ReactNode } from "react";
+import { Fragment, useState, type FormEvent, type ReactNode } from "react";
+import { Link, useSearchParams } from "react-router-dom";
 import type { ShiftTimes } from "../../../server/src/db/plan";
-import { weekdays } from "../../../server/src/parse/normalize";
-import { clockTime, shortDate } from "../../../server/src/v2/templates";
+import { plusDays, weekdays } from "../../../server/src/parse/normalize";
+import type { PlanState } from "../../../server/src/v2/queues";
+import {
+  clockTime,
+  planSources,
+  shortDate,
+  weekdayName,
+} from "../../../server/src/v2/templates";
+import { Modal } from "../components/design";
 import { api, message } from "../api";
 import { DataTable, Empty, ErrorNotice, Section } from "../components/ui";
 import { useHead, useShared, useView } from "../v2/context";
-import { LoadError, Skeleton } from "../v2/parts";
+import { LoadError, Person, Skeleton } from "../v2/parts";
 
 type Data = {
   today: string;
@@ -32,6 +40,9 @@ type Data = {
     end: string;
   }[];
 };
+
+const hours = (shift: { start: string; end: string }) =>
+  `${clockTime(shift.start)} to ${clockTime(shift.end)}`;
 
 /** Sends one change and offers Undo. */
 function useChange() {
@@ -284,71 +295,282 @@ function Patterns({ data }: { data: Data }) {
   );
 }
 
-function OneOff({ data }: { data: Data }) {
+type Days = {
+  today: string;
+  dates: string[];
+  working: number[];
+  rows: {
+    code: string;
+    name: string;
+    line: string;
+    days: {
+      date: string;
+      state: PlanState;
+      start: string;
+      end: string;
+      wfh: boolean;
+      source: keyof typeof planSources | null;
+    }[];
+  }[];
+};
+type DayRow = Days["rows"][number];
+type DayCell = DayRow["days"][number];
+
+const leaveText: Partial<Record<PlanState, string>> = {
+  annual: "Annual",
+  sick: "Sick",
+  casual: "Casual",
+  unpaid: "Unpaid",
+  absent: "Absent",
+  "half day": "Half",
+  off: "Off",
+};
+/** "15:00" becomes "3 PM", "15:45" becomes "3:45 PM". */
+const shortClock = (time: string) => clockTime(time)!.replace(":00 ", " ");
+const cellText = (cell: DayCell) =>
+  leaveText[cell.state] ??
+  (cell.start ? shortClock(cell.start) : cell.state === "on" ? "On" : "—");
+const cellTitle = (row: DayRow, cell: DayCell) =>
+  `${row.name}, ${weekdayName(cell.date)} ${shortDate(cell.date)}: ${
+    cell.state === "on" && cell.start
+      ? cell.end
+        ? hours(cell)
+        : `from ${clockTime(cell.start)}`
+      : (leaveText[cell.state] ?? cell.state)
+  }${cell.wfh ? ", work from home" : ""}${
+    cell.source ? `, from ${planSources[cell.source]}` : ""
+  }`;
+
+/** Changes one agent's day, opened from their cell. */
+function DayDialog({
+  row,
+  cell,
+  close,
+}: {
+  row: DayRow;
+  cell: DayCell;
+  close: () => void;
+}) {
   const { run, busy, error } = useChange();
-  const [code, setCode] = useState("");
-  const [date, setDate] = useState(data.today);
-  const [kind, setKind] = useState<"shift" | "off" | "wfh">("shift");
-  const [start, setStart] = useState("");
-  const [end, setEnd] = useState("");
+  const [kind, setKind] = useState<"shift" | "off" | "wfh">(
+    cell.wfh ? "wfh" : cell.state === "off" ? "off" : "shift",
+  );
+  const [start, setStart] = useState(cell.start);
+  const [end, setEnd] = useState(cell.end);
+  const path = "/v2/schedule/changes";
   return (
-    <Panel
-      title="One-off change"
-      intro="Changes one day and beats everything else."
-      action="Save change"
-      busy={busy}
-      error={error}
-      submit={() =>
-        void run(
-          "/v2/schedule/changes",
-          "PUT",
-          {
-            code,
-            date,
-            kind,
-            ...(kind !== "off" && start && end ? { start, end } : {}),
-          },
-          "Schedule changed.",
-        )
+    <Modal
+      title={`${row.name} · ${weekdayName(cell.date)} ${shortDate(cell.date)}`}
+      close={close}
+    >
+      <form
+        className="record-form"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void run(
+            path,
+            "PUT",
+            {
+              code: row.code,
+              date: cell.date,
+              kind,
+              ...(kind !== "off" && start && end ? { start, end } : {}),
+            },
+            "Schedule changed.",
+          ).then((ok) => ok && close());
+        }}
+      >
+        <p className="quiet">
+          {cell.source
+            ? `Now from ${planSources[cell.source]}. Your change beats everything else for this day.`
+            : "Nothing is planned for this day yet."}
+        </p>
+        <label>
+          Change
+          <select
+            value={kind}
+            onChange={(event) => setKind(event.target.value as typeof kind)}
+          >
+            <option value="shift">Different shift</option>
+            <option value="off">Day off</option>
+            <option value="wfh">Work from home</option>
+          </select>
+        </label>
+        {kind !== "off" && (
+          <div className="form-pair">
+            {(
+              [
+                ["Shift start", start, setStart],
+                ["Shift end", end, setEnd],
+              ] as const
+            ).map(([label, value, set]) => (
+              <label key={label}>
+                {label}
+                <input
+                  type="time"
+                  required={kind === "shift"}
+                  value={value}
+                  onChange={(event) => set(event.target.value)}
+                />
+              </label>
+            ))}
+          </div>
+        )}
+        {kind !== "off" && (
+          <p className="quiet">
+            An end earlier than the start means the next day.
+          </p>
+        )}
+        {error && <ErrorNotice>{error}</ErrorNotice>}
+        <div className="button-row">
+          <button className="primary" disabled={busy}>
+            Save change
+          </button>
+          {cell.source === "you" && (
+            <button
+              type="button"
+              className="secondary"
+              disabled={busy}
+              onClick={() =>
+                void run(
+                  `${path}/${row.code}/${cell.date}`,
+                  "DELETE",
+                  undefined,
+                  "Your change was removed.",
+                ).then((ok) => ok && close())
+              }
+            >
+              Remove my change
+            </button>
+          )}
+          <button type="button" className="secondary" onClick={close}>
+            Cancel
+          </button>
+        </div>
+      </form>
+    </Modal>
+  );
+}
+
+/** Who works when, two weeks at a time. Every day opens to change it. */
+function TeamDays() {
+  const [from, setFrom] = useState("");
+  const [open, setOpen] = useState<{ row: DayRow; cell: DayCell } | null>(null);
+  const result = useView<Days>(
+    "/v2/schedule/days" + (from ? `?from=${from}` : ""),
+  );
+  const data = result.data;
+  if (!data)
+    return result.error ? (
+      <LoadError
+        title="Team schedule"
+        error={result.error}
+        retry={result.reload}
+      />
+    ) : (
+      <Skeleton className="screen-size" label="team schedule" />
+    );
+  const first = data.dates[0];
+  return (
+    <Section
+      title={`${shortDate(first)} to ${shortDate(data.dates.at(-1)!)}`}
+      action={
+        <div className="button-row">
+          <button
+            type="button"
+            className="secondary small"
+            onClick={() => setFrom(plusDays(first, -7))}
+          >
+            ← Week before
+          </button>
+          <button
+            type="button"
+            className="secondary small"
+            disabled={first === data.today}
+            onClick={() => setFrom("")}
+          >
+            Today
+          </button>
+          <button
+            type="button"
+            className="secondary small"
+            onClick={() => setFrom(plusDays(first, 7))}
+          >
+            Week after →
+          </button>
+        </div>
       }
     >
-      <AgentSelect
-        agents={data.agents}
-        label="Agent"
-        value={code}
-        onChange={setCode}
-      />
-      <DateInput label="Date" value={date} onChange={setDate} />
-      <label>
-        Change
-        <select
-          value={kind}
-          onChange={(event) => setKind(event.target.value as typeof kind)}
-        >
-          <option value="shift">Different shift</option>
-          <option value="off">Day off</option>
-          <option value="wfh">Work from home</option>
-        </select>
-      </label>
-      {kind !== "off" &&
-        (
-          [
-            ["Shift start", start, setStart],
-            ["Shift end", end, setEnd],
-          ] as const
-        ).map(([label, value, set]) => (
-          <label key={label}>
-            {label}
-            <input
-              type="time"
-              required={kind === "shift"}
-              value={value}
-              onChange={(event) => set(event.target.value)}
-            />
-          </label>
-        ))}
-      <p className="quiet">An end earlier than the start means the next day.</p>
-    </Panel>
+      {data.rows.length ? (
+        <DataTable label="Team schedule">
+          <thead>
+            <tr>
+              <th>Agent</th>
+              {data.dates.map((date) => (
+                <th
+                  key={date}
+                  className={date === data.today ? "is-today" : undefined}
+                >
+                  <small>{weekdayName(date)}</small>
+                  {shortDate(date)}
+                </th>
+              ))}
+            </tr>
+          </thead>
+          <tbody>
+            {data.rows.map((row, i) => (
+              <Fragment key={row.code}>
+                {row.line !== data.rows[i - 1]?.line && (
+                  <tr className="line-row">
+                    <th colSpan={data.dates.length + 1} scope="colgroup">
+                      {row.line}
+                    </th>
+                  </tr>
+                )}
+                <tr>
+                  <td>
+                    <Person name={row.name} code={row.code} />
+                  </td>
+                  {row.days.map((cell) => (
+                    <td key={cell.date}>
+                      <button
+                        type="button"
+                        className={`shift-cell is-${cell.state.replace(" ", "-")}${
+                          cell.source === "you" ? " is-yours" : ""
+                        }`}
+                        title={cellTitle(row, cell)}
+                        aria-label={cellTitle(row, cell)}
+                        onClick={() => setOpen({ row, cell })}
+                      >
+                        {cellText(cell)}
+                      </button>
+                    </td>
+                  ))}
+                </tr>
+              </Fragment>
+            ))}
+          </tbody>
+          <tfoot>
+            <tr>
+              <th scope="row">Working</th>
+              {data.working.map((count, i) => (
+                <td key={data.dates[i]} className="mono">
+                  {count}
+                </td>
+              ))}
+            </tr>
+          </tfoot>
+        </DataTable>
+      ) : (
+        <Empty>No active agents.</Empty>
+      )}
+      <p className="panel-intro schedule-note">
+        Click a day to change it. A dot marks your own changes, which beat the
+        sheet. Otherwise the app uses your pattern, the shift on the attendance
+        row, the schedule tab, then the weekly template.
+      </p>
+      {open && <DayDialog {...open} close={() => setOpen(null)} />}
+    </Section>
   );
 }
 
@@ -500,9 +722,6 @@ function Paste({ data }: { data: Data }) {
   );
 }
 
-const hours = (shift: { start: string; end: string }) =>
-  `${clockTime(shift.start)} to ${clockTime(shift.end)}`;
-
 function Saved({ data }: { data: Data }) {
   const { run, busy, error } = useChange();
   const summary = (week: ShiftTimes[]) =>
@@ -568,7 +787,16 @@ function Saved({ data }: { data: Data }) {
   );
 }
 
+const tabs = [
+  ["team", "Team schedule"],
+  ["pattern", "Weekly pattern"],
+  ["swap", "Swap days off"],
+  ["paste", "Paste a schedule"],
+  ["saved", "My changes"],
+] as const;
+
 export function Schedule() {
+  const [params] = useSearchParams();
   const result = useView<Data>("/v2/schedule");
   const data = result.data;
   useHead("Schedule", "Your plan beats the sheet. No sheet is changed.");
@@ -578,19 +806,31 @@ export function Schedule() {
     ) : (
       <Skeleton className="screen-size" label="schedule" />
     );
+  const tab = params.get("view") ?? "team";
   return (
     <>
-      <p className="notice-line">
-        For each day the app uses the first of: your change or pattern, the
-        shift on the attendance row, the schedule tab, the weekly template.
-      </p>
-      <Saved data={data} />
-      <div className="schedule-grid">
-        <OneOff data={data} />
+      <nav className="tabs" aria-label="Schedule sections">
+        {tabs.map(([key, label]) => (
+          <Link
+            key={key}
+            to={key === "team" ? "/schedule" : `?view=${key}`}
+            aria-current={tab === key ? "page" : undefined}
+          >
+            {label}
+          </Link>
+        ))}
+      </nav>
+      {tab === "pattern" ? (
+        <Patterns data={data} />
+      ) : tab === "swap" ? (
         <Swap data={data} />
-      </div>
-      <Patterns data={data} />
-      <Paste data={data} />
+      ) : tab === "paste" ? (
+        <Paste data={data} />
+      ) : tab === "saved" ? (
+        <Saved data={data} />
+      ) : (
+        <TeamDays />
+      )}
     </>
   );
 }

@@ -5,7 +5,7 @@ import type { closingCard } from "../../../server/src/v2/closing";
 import { shortDate } from "../../../server/src/v2/templates";
 import { api } from "../api";
 import { Severity } from "../components/design";
-import { Empty, ErrorNotice, Section } from "../components/ui";
+import { Empty, ErrorNotice } from "../components/ui";
 import { useView } from "./context";
 import { useSave } from "./dialogs";
 
@@ -13,12 +13,13 @@ export type Closing = ReturnType<typeof closingCard>;
 
 export function ClosingCard({ card }: { card: NonNullable<Closing> }) {
   const { save, busy, error } = useSave();
-  const list = (names: string[]) => (names.length ? names.join(", ") : "None");
+  const { missingDays } = card;
   return (
-    <Section title={card.title}>
-      <div className="panel-body">
+    <div className="closing">
+      <div>
+        <h3>{card.title}</h3>
         {error && <ErrorNotice>{error}</ErrorNotice>}
-        <ul className="facts" aria-label={card.title}>
+        <ul aria-label={card.title}>
           <li>
             <Link to="/discrepancies">
               {card.discrepancies} open discrepancies
@@ -29,32 +30,34 @@ export function ClosingCard({ card }: { card: NonNullable<Closing> }) {
               {card.requests} WFM requests not done
             </Link>
           </li>
-          <li>
-            Days with no paste:{" "}
-            {card.missingDays.length > 8
-              ? `${card.missingDays.length} days`
-              : list(card.missingDays)}
-          </li>
-          <li>Left: {list(card.leavers)}</li>
-          <li>Joined: {list(card.joiners)}</li>
+          {!!missingDays.length && (
+            <li>
+              Days with no paste:{" "}
+              {missingDays.length > 8
+                ? `${missingDays.length} days`
+                : missingDays.join(", ")}
+            </li>
+          )}
+          {!!card.leavers.length && <li>Left: {card.leavers.join(", ")}</li>}
+          {!!card.joiners.length && <li>Joined: {card.joiners.join(", ")}</li>}
         </ul>
-        <button
-          type="button"
-          className="secondary small"
-          disabled={busy}
-          onClick={() =>
-            void save(async () => {
-              const { cycle } = await api<{ cycle: string }>("/v2/cycle-flags");
-              await api("/v2/followup-preferences", "PUT", {
-                closedCycle: cycle,
-              });
-            }, "Cycle closed.")
-          }
-        >
-          Cycle closed
-        </button>
       </div>
-    </Section>
+      <button
+        type="button"
+        className="secondary small"
+        disabled={busy}
+        onClick={() =>
+          void save(async () => {
+            const { cycle } = await api<{ cycle: string }>("/v2/cycle-flags");
+            await api("/v2/followup-preferences", "PUT", {
+              closedCycle: cycle,
+            });
+          }, "Cycle closed.")
+        }
+      >
+        Mark cycle closed
+      </button>
+    </div>
   );
 }
 
@@ -74,11 +77,7 @@ export function CycleFlagList({ cycle }: { cycle: string }) {
       <p className="panel-body quiet">Loading…</p>
     );
   return result.data.flags.length ? (
-    <ul
-      className="panel-scroll needs-list"
-      aria-label="Flags of that cycle"
-      tabIndex={0}
-    >
+    <ul className="needs-list past-flags" aria-label="Flags of that cycle">
       {result.data.flags.map((flag) => (
         <li key={flag.id} className="need is-past">
           <div>

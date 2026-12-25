@@ -22,7 +22,7 @@ test("last paste, remembered filters, ladder and the 1:1 summary", async ({
     page.getByRole("columnheader", { name: /^Late/ }).first(),
   ).toHaveAttribute("aria-sort", "descending");
 
-  await page.goto("/settings");
+  await page.goto("/settings?tab=rules");
   await page.getByRole("button", { name: "Add step" }).click();
   await page.getByLabel("Incident number").fill("2");
   await page.getByLabel("From minutes").fill("1");

@@ -15,6 +15,7 @@ test("mark an agent as left, work the checklist, pause and add one by hand", asy
   const name = (await first.getByRole("link").textContent())!.trim();
   await first.getByRole("link").click();
 
+  await page.getByRole("button", { name: /^More for/ }).click();
   await page.getByRole("button", { name: "Mark as left" }).click();
   const dialog = page.getByRole("dialog", { name: /^Mark .* as left$/ });
   await dialog.getByLabel("Last working day").fill("2026-11-24");
@@ -46,10 +47,11 @@ test("mark an agent as left, work the checklist, pause and add one by hand", asy
   await expect(table.getByRole("link", { name })).toBeVisible();
   await table.getByRole("link", { name }).click();
   await page.getByRole("button", { name: "Bring back" }).click();
+  await expect(page.getByText("Left on")).toHaveCount(0);
+  await page.getByRole("button", { name: /^More for/ }).click();
   await expect(
     page.getByRole("button", { name: "Mark as left" }),
   ).toBeVisible();
-
   await page.getByRole("button", { name: "Pause", exact: true }).click();
   const pause = page.getByRole("dialog", { name: /^Pause / });
   await pause.getByLabel("Reason").fill("On loan");

@@ -23,7 +23,7 @@ test("design system: responsive samples, states, dialogs, search and local fonts
   await expect(page.getByLabel("Team scope")).toHaveCount(0);
   await expect(
     page.getByRole("navigation", { name: "Dashboard" }).getByRole("link"),
-  ).toHaveCount(9);
+  ).toHaveCount(10);
   for (const width of [1440, 1280, 1024, 768, 390]) {
     await page.setViewportSize({ width, height: 1000 });
     expect(

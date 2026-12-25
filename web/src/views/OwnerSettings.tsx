@@ -30,6 +30,8 @@ import { Corrections } from "../v2/corrections";
 const SettingsSaved = createContext<(settings: V2Settings) => void>(() => {});
 
 const show = (value: number | null) => (value === null ? "" : String(value));
+/** A stored share as a percentage, without the binary rounding tail. */
+const percent = (share: number) => Number((share * 100).toFixed(6));
 const read = (value: string) => (value.trim() === "" ? null : Number(value));
 
 function SaveForm({
@@ -592,11 +594,11 @@ function CallSettings({ settings }: { settings: V2Settings }) {
     missGreenMax:
       settings.callTargets.missGreenMax === null
         ? null
-        : settings.callTargets.missGreenMax * 100,
+        : percent(settings.callTargets.missGreenMax),
     missRedMin:
       settings.callTargets.missRedMin === null
         ? null
-        : settings.callTargets.missRedMin * 100,
+        : percent(settings.callTargets.missRedMin),
   });
   const [days, setDays] = useState(settings.callMinDays),
     [calls, setCalls] = useState(settings.callMinCalls),
@@ -706,9 +708,14 @@ function CallSettings({ settings }: { settings: V2Settings }) {
   );
 }
 
+export type SettingsTab =
+  "sources" | "rules" | "attendance" | "coaching" | "reports" | "data";
+
 export function OwnerSettings({
+  tab,
   configHours,
 }: {
+  tab: SettingsTab;
   configHours: { startHour: number; endHour: number } | null;
 }) {
   const settings = useView<V2Settings>("/v2/settings");
@@ -733,9 +740,10 @@ export function OwnerSettings({
     JSON.stringify(fields.map((field) => [field, saved[field]]));
   return (
     <SettingsSaved.Provider value={(next) => settings.update(() => next)}>
-      <div className="owner-settings">
-        <CoachingSettings
-          key={key("coachingLists", "followUpDays")}
+      {/* Hidden rather than removed, so changing tab keeps unsaved typing. */}
+      <div className="owner-settings" hidden={tab !== "rules"}>
+        <Thresholds
+          key={key(...thresholds.map(([field]) => field), "coachingTarget")}
           settings={saved}
         />
         <CallSettings
@@ -745,13 +753,6 @@ export function OwnerSettings({
             "callMinCalls",
             "breakAllowanceMin",
           )}
-          settings={saved}
-        />
-        <Corrections />
-        <ExcludedStatuses key={key("excludedFinalStatuses")} settings={saved} />
-        <DepartmentNames key={key("departmentNames")} settings={saved} />
-        <Thresholds
-          key={key(...thresholds.map(([field]) => field), "coachingTarget")}
           settings={saved}
         />
         <Cycle
@@ -766,6 +767,19 @@ export function OwnerSettings({
             .map((queue) => queue.line)
             .filter((line) => line !== noLine)}
         />
+      </div>
+      <div className="owner-settings" hidden={tab !== "attendance"}>
+        <ExcludedStatuses key={key("excludedFinalStatuses")} settings={saved} />
+        <DepartmentNames key={key("departmentNames")} settings={saved} />
+        <Corrections />
+      </div>
+      <div className="owner-settings" hidden={tab !== "coaching"}>
+        <CoachingSettings
+          key={key("coachingLists", "followUpDays")}
+          settings={saved}
+        />
+      </div>
+      <div className="owner-settings" hidden={tab !== "reports"}>
         <ReportTemplate key={key("reportTemplate")} settings={saved} />
         <EmailLayout
           key={key("reportAccount", "emailSubject")}

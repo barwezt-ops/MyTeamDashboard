@@ -9,7 +9,7 @@ import {
 } from "../v2/Closing";
 import { ActionMenu, flagTarget } from "../v2/ActionMenu";
 import { BulkActions } from "../v2/Review";
-import { useRef, useState } from "react";
+import { useState } from "react";
 import type { Changes } from "../../../server/src/db/comfort";
 import { SinceLastPaste } from "../v2/Comfort";
 import { Link, useNavigate } from "react-router-dom";
@@ -40,39 +40,24 @@ const dayName = (date: string) =>
     timeZone: "UTC",
   }).format(new Date(date + "T00:00:00Z"));
 
-function Urgent({ view, open }: { view: HomeView; open: () => void }) {
+function Urgent({ view }: { view: HomeView }) {
   const { openAgent } = useShared();
-  const { codes, sentences } = view.urgent;
+  const { people } = view.urgent;
   return (
-    <UrgentStrip count={codes.length}>
-      <span>
-        {sentences.join(" · ")}
-        <span className="urgent-tools">
-          {view.needs
-            .filter((flag) => flag.severity === "URGENT")
-            .map((flag) => (
-              <span key={flag.id} className="urgent-item">
-                <strong>{flag.name}</strong>
-                <Why code={flag.code} dates={flag.dates ?? []} />
-                <ActionMenu
-                  target={flagTarget(flag, flag.name)}
-                  today={view.today}
-                />
-              </span>
-            ))}
-        </span>
-      </span>
-      <button
-        type="button"
-        className="urgent-action"
-        onClick={() => (codes.length === 1 ? openAgent(codes[0]) : open())}
-      >
-        {codes.length === 1
-          ? "Open"
-          : codes.length === 2
-            ? "Open both"
-            : `Open all ${codes.length}`}
-      </button>
+    <UrgentStrip count={people.length}>
+      <ul className="urgent-people">
+        {people.map((person) => (
+          <li key={person.code}>
+            <button
+              type="button"
+              aria-label={`Open ${person.name}: ${person.about.join(", ")}`}
+              onClick={() => openAgent(person.code)}
+            >
+              <strong>{person.name}</strong> {person.about.join(", ")}
+            </button>
+          </li>
+        ))}
+      </ul>
     </UrgentStrip>
   );
 }
@@ -88,6 +73,15 @@ function FirstRow({ view }: { view: HomeView }) {
       >
         {floor.team ? (
           <>
+            {!!floor.starts.length && (
+              <span className="shift-starts">
+                {floor.starts.map((start) => (
+                  <span key={start.time}>
+                    <b>{start.people}</b> at {start.time}
+                  </span>
+                ))}
+              </span>
+            )}
             {floor.away.join(" · ") || "Everyone is scheduled today"}
             {floor.short.map((line) => (
               <span key={line} className="short-line">
@@ -125,18 +119,84 @@ function FirstRow({ view }: { view: HomeView }) {
             className={coaching.behind ? "tone-warn semantic" : undefined}
           >
             {coaching.behind} behind pace
-            {coaching.excused ? ` · ${coaching.excused} excused` : ""}
           </strong>{" "}
-          · {coaching.atZero} {coaching.atZero === 1 ? "agent" : "agents"} at 0
+          · {coaching.atZero} not started
         </p>
         <small>
+          {coaching.excused ? `${coaching.excused} excused · ` : ""}
           {coaching.expected
             ? `Gold tick = ${coaching.expected} due by today`
-            : `Nothing due yet · first due ${shortDate(coaching.firstDue)}`}{" "}
-          · <Link to="/coaching">Coaching →</Link>
+            : `First due ${shortDate(coaching.firstDue)}`}
         </small>
+        <Link className="panel-link" to="/coaching">
+          Coaching →
+        </Link>
       </section>
     </div>
+  );
+}
+
+/** This cycle's totals, each next to the same point last cycle. */
+function SoFar({ view }: { view: HomeView }) {
+  const { soFar, calls, followUps } = view;
+  if (!soFar) return null;
+  return (
+    <section className="panel so-far" aria-label="This cycle so far">
+      <header>
+        <h2>This cycle so far</h2>
+        <small>
+          {soFar.days === 1 ? "1 day" : `${soFar.days} days`} of results,
+          compared with the same days last cycle
+        </small>
+      </header>
+      <dl>
+        {soFar.items.map((item) => (
+          <div key={item.key}>
+            <dt>{item.label}</dt>
+            <dd>
+              <strong>{item.value}</strong> {item.detail}
+            </dd>
+            <dd className={`change tone-${item.tone}`}>
+              <span className="semantic">{item.change}</span>
+            </dd>
+          </div>
+        ))}
+        <div>
+          <dt>Follow-ups due</dt>
+          <dd>
+            <strong>{followUps}</strong>
+          </dd>
+          <dd className="change">
+            <Link to="/coaching?view=followups">
+              {followUps ? "Close them →" : "All clear"}
+            </Link>
+          </dd>
+        </div>
+        {calls && (
+          <div>
+            <dt>Missed calls</dt>
+            <dd>
+              <strong>{calls.missRate}</strong>{" "}
+              {calls.answered ? `AHT ${calls.aht}` : ""}
+            </dd>
+            <dd className="change">
+              {!calls.answered
+                ? "no phone data for this cycle yet"
+                : calls.needs.length
+                  ? calls.needs.map((row, i) => (
+                      <span key={row.code + row.metric}>
+                        {i ? ", " : ""}
+                        <Link to={"/agent/" + row.code + "#calls"}>
+                          {row.name} ({row.metric.toLowerCase()})
+                        </Link>
+                      </span>
+                    ))
+                  : `${calls.answered} answered`}
+            </dd>
+          </div>
+        )}
+      </dl>
+    </section>
   );
 }
 
@@ -150,97 +210,84 @@ const actionPath = (flag: HomeView["needs"][number]) =>
         ? "/coaching?view=followups"
         : "";
 
+type Need = HomeView["needs"][number];
+
+/** One entry per person, most urgent first, each with everything about them. */
+const byPerson = (needs: Need[]) => {
+  const people = new Map<string, Need[]>();
+  for (const flag of needs) {
+    const key = flag.kind === "status-map" ? flag.id : flag.code;
+    people.set(key, [...(people.get(key) ?? []), flag]);
+  }
+  return [...people.values()];
+};
+
+/** People on the list, and items for each, before it is expanded. */
+const peopleShown = 6;
+const itemsShown = 2;
+
 function NeedsYou({ view }: { view: HomeView }) {
   const { openAgent } = useShared();
   const navigate = useNavigate();
   const [ticked, setTicked] = useState<Set<string>>(new Set());
   const [past, setPast] = useState("");
+  const [all, setAll] = useState(false);
+  const [opened, setOpened] = useState<Set<string>>(new Set());
   const urgent = view.needs.filter((flag) => flag.severity === "URGENT");
+  const people = byPerson(view.needs);
   const open = view.needs.length + (view.paceSummary ? 1 : 0);
-  const pace = view.paceSummary && (
-    <li key="pace" className="need">
-      <span className="need-icon" aria-hidden="true">
-        2×
-      </span>
+  const item = (flag: Need) => (
+    <li key={flag.id} className="need">
+      <input
+        type="checkbox"
+        aria-label={`Select ${flag.name}: ${flag.reason}`}
+        checked={ticked.has(flag.id)}
+        onChange={() => {
+          const next = new Set(ticked);
+          if (!next.delete(flag.id)) next.add(flag.id);
+          setTicked(next);
+        }}
+      />
       <div>
-        <div>
-          <strong>Coaching pace</strong> <Severity level="SOON" />
-        </div>
-        <div>{view.paceSummary.reason}</div>
-        <small>{view.paceSummary.detail}</small>
-      </div>
-      <Link className="secondary small" to="/coaching">
-        View
-      </Link>
-    </li>
-  );
-  // The combined pace line sits at the end of the SOON group.
-  const later = view.needs.findIndex((flag) => flag.severity === "LATER");
-  const split = later < 0 ? view.needs.length : later;
-  const row = (flag: HomeView["needs"][number]) => (
-    <li
-      key={flag.id}
-      className={"need" + (flag.severity === "URGENT" ? " is-urgent" : "")}
-    >
-      <span className="need-pick">
-        <input
-          type="checkbox"
-          aria-label={`Select ${flag.name}: ${flag.reason}`}
-          checked={ticked.has(flag.id)}
-          onChange={() => {
-            const next = new Set(ticked);
-            if (!next.delete(flag.id)) next.add(flag.id);
-            setTicked(next);
-          }}
-        />
-        <span aria-hidden="true">
-          <Avatar name={flag.name} code={flag.code} />
-        </span>
-      </span>
-      <div>
-        <div>
-          <strong>{flag.name}</strong> <Severity level={flag.severity} />
-        </div>
         <div>{flag.reason}</div>
-        <small>{flag.detail}</small>
+        <small>{flag.detail}</small>{" "}
         <Why code={flag.code} dates={flag.dates ?? []} />
       </div>
-      {flag.worked ? (
-        <WrongShift code={flag.code} name={flag.name} worked={flag.worked} />
-      ) : flag.kind === "leaver" ? (
-        <LeaverAnswer
-          code={flag.code}
-          name={flag.name}
-          since={flag.dates![0]}
-        />
-      ) : (
-        <button
-          type="button"
-          className={
-            flag.severity === "URGENT" ? "danger small" : "secondary small"
-          }
-          aria-label={`${flag.action} ${flag.name}: ${flag.reason}`}
-          onClick={() => {
-            const path = actionPath(flag);
-            if (path) navigate(path);
-            else openAgent(flag.code);
-          }}
-        >
-          {flag.action}
-        </button>
-      )}
-      <ActionMenu target={flagTarget(flag, flag.name)} today={view.today} />
+      <span className="need-actions">
+        {flag.worked ? (
+          <WrongShift code={flag.code} name={flag.name} worked={flag.worked} />
+        ) : flag.kind === "leaver" ? (
+          <LeaverAnswer
+            code={flag.code}
+            name={flag.name}
+            since={flag.dates![0]}
+          />
+        ) : (
+          <button
+            type="button"
+            className="secondary small"
+            aria-label={`${flag.action} ${flag.name}: ${flag.reason}`}
+            onClick={() => {
+              const path = actionPath(flag);
+              if (path) navigate(path);
+              else openAgent(flag.code);
+            }}
+          >
+            {flag.action}
+          </button>
+        )}
+        <ActionMenu target={flagTarget(flag, flag.name)} today={view.today} />
+      </span>
     </li>
   );
   return (
     <Section
       title="Needs you"
-      number="01"
-      className="home-panel home-needs"
+      className="home-needs"
       action={
         <span className="panel-note need-head">
-          <FlagCycleSelect value={past} onChange={setPast} />
           {!past && `${urgent.length} urgent · ${open} open`}
+          <FlagCycleSelect value={past} onChange={setPast} />
         </span>
       }
     >
@@ -254,11 +301,91 @@ function NeedsYou({ view }: { view: HomeView }) {
       {past ? (
         <CycleFlagList cycle={past} />
       ) : open ? (
-        <ul className="panel-scroll needs-list" tabIndex={0}>
-          {view.needs.slice(0, split).map(row)}
-          {pace}
-          {view.needs.slice(split).map(row)}
-        </ul>
+        <>
+          <ul className="needs-list">
+            {(all ? people : people.slice(0, peopleShown)).map((flags) => {
+              const [first] = flags;
+              const team = first.kind === "status-map";
+              const shown =
+                all || opened.has(first.code)
+                  ? flags
+                  : flags.slice(0, itemsShown);
+              const hidden = flags.length - shown.length;
+              return (
+                <li key={first.id} className="need-person">
+                  <span aria-hidden="true">
+                    <Avatar name={first.name} code={first.code} />
+                  </span>
+                  <div>
+                    <div className="need-name">
+                      {team ? (
+                        <strong>{first.name}</strong>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={() => openAgent(first.code)}
+                        >
+                          {first.name}
+                        </button>
+                      )}
+                      <Severity level={first.severity} />
+                    </div>
+                    <ul>{shown.map(item)}</ul>
+                    {hidden > 0 && (
+                      <button
+                        type="button"
+                        className="need-more"
+                        aria-label={`Show ${hidden} more for ${first.name}`}
+                        onClick={() =>
+                          setOpened(new Set(opened).add(first.code))
+                        }
+                      >
+                        {hidden} more
+                      </button>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+            {view.paceSummary && (
+              <li className="need-person">
+                <span className="need-icon" aria-hidden="true">
+                  2×
+                </span>
+                <div>
+                  <div className="need-name">
+                    <strong>Coaching pace</strong> <Severity level="SOON" />
+                  </div>
+                  <div className="need-pace">
+                    <div>
+                      <div>{view.paceSummary.reason}</div>
+                      <small>{view.paceSummary.detail}</small>
+                    </div>
+                    <Link className="secondary small" to="/coaching">
+                      View
+                    </Link>
+                  </div>
+                </div>
+              </li>
+            )}
+          </ul>
+          {(people.length > peopleShown ||
+            people.some((flags) => flags.length > itemsShown)) && (
+            <button
+              type="button"
+              className="show-all"
+              aria-expanded={all}
+              onClick={() => {
+                setAll(!all);
+                setOpened(new Set());
+              }}
+            >
+              {all
+                ? "Show fewer"
+                : `Show all ${view.needs.length} for ${people.length} people`}
+            </button>
+          )}
+        </>
       ) : (
         <Empty>Nothing needs you right now.</Empty>
       )}
@@ -272,8 +399,7 @@ function Week({ view }: { view: HomeView }) {
   return (
     <Section
       title="The week"
-      number="02"
-      className="home-panel home-week"
+      className="home-week"
       action={
         <Link className="panel-link" to="/attendance">
           Full cycle →
@@ -283,9 +409,8 @@ function Week({ view }: { view: HomeView }) {
       {rows.length ? (
         <>
           <div
-            className="panel-scroll week-grid"
-            tabIndex={0}
-            role="region"
+            className="week-grid"
+            role="group"
             aria-label={"The week: " + caption}
           >
             <div className="week-row week-days" aria-hidden="true">
@@ -326,13 +451,9 @@ function Week({ view }: { view: HomeView }) {
 
 function Queues({ view }: { view: HomeView }) {
   return (
-    <Section
-      title="Queues today"
-      number="03"
-      className="home-panel home-queues"
-    >
+    <Section title="Queues today" className="home-queues">
       {view.queues.length ? (
-        <div className="panel-scroll" tabIndex={0}>
+        <div className="queue-list">
           {view.queues.map((queue) => (
             <div className="queue" key={queue.line}>
               <div className="queue-head">
@@ -377,16 +498,19 @@ function Exceptions({ view }: { view: HomeView }) {
     view.reportLabel === "yesterday"
       ? "Yesterday, in exceptions"
       : `${view.reportLabel}, in exceptions`;
-  const cell = (value: string | null, tone: string) => (
-    <td className={"numeric mono " + (value ? tone : "quiet")}>
+  const cell = (label: string, value: string | null, tone: string) => (
+    <td
+      role="cell"
+      data-label={label}
+      className={"numeric mono " + (value ? tone : "quiet")}
+    >
       {value ?? "—"}
     </td>
   );
   return (
     <Section
       title={title}
-      number="04"
-      className="home-panel home-exceptions"
+      className="home-exceptions"
       action={
         view.hasReport ? (
           <button
@@ -400,26 +524,28 @@ function Exceptions({ view }: { view: HomeView }) {
       }
     >
       {view.exceptions.length ? (
-        <DataTable label={title}>
+        <DataTable label={title} cards>
           <thead>
             <tr>
               <th>Agent</th>
-              <th>Queue</th>
               <th>Status</th>
               <th>Login</th>
               <th className="numeric">Late</th>
               <th className="numeric">Missing</th>
               <th className="numeric">Break</th>
+              <th>
+                <span className="visually-hidden">Actions</span>
+              </th>
             </tr>
           </thead>
           <tbody>
             {view.exceptions.map((row) => (
-              <tr key={row.code}>
-                <td>
+              <tr key={row.code} role="row">
+                <td role="cell">
                   <Person name={row.name} code={row.code} />
+                  {row.line && <small className="under-name">{row.line}</small>}
                 </td>
-                <td className="quiet">{row.line ?? "—"}</td>
-                <td>
+                <td role="cell">
                   <span
                     className={
                       "tag " +
@@ -434,6 +560,22 @@ function Exceptions({ view }: { view: HomeView }) {
                   >
                     {row.status}
                   </span>
+                  {row.waivers.map((label) => (
+                    <small className="correction-note" key={label}>
+                      {label}
+                    </small>
+                  ))}
+                  {row.note && (
+                    <small className="correction-note">{row.note}</small>
+                  )}
+                </td>
+                <td role="cell" data-label="Login" className="mono">
+                  {row.login ?? "—"}
+                </td>
+                {cell("Late", row.late, "warn")}
+                {cell("Missing", row.missing, "bad")}
+                {cell("Break", row.break, "warn")}
+                <td role="cell">
                   <span className="day-tools">
                     <Why code={row.code} dates={[view.reportDay]} />
                     <ActionMenu
@@ -448,19 +590,7 @@ function Exceptions({ view }: { view: HomeView }) {
                       today={view.today}
                     />
                   </span>
-                  {row.waivers.map((label) => (
-                    <small className="correction-note" key={label}>
-                      {label}
-                    </small>
-                  ))}
-                  {row.note && (
-                    <small className="correction-note">{row.note}</small>
-                  )}
                 </td>
-                <td className="mono">{row.login ?? "—"}</td>
-                {cell(row.late, "warn")}
-                {cell(row.missing, "bad")}
-                {cell(row.break, "warn")}
               </tr>
             ))}
           </tbody>
@@ -486,7 +616,7 @@ function Lateness({ view }: { view: HomeView }) {
     )
     .join(", ");
   return (
-    <Section title="Lateness" number="05" className="home-panel home-lateness">
+    <Section title="Lateness" className="home-lateness">
       <Summary>{caption}</Summary>
       {bars.some((bar) => bar.minutes !== null) ? (
         <>
@@ -541,10 +671,7 @@ function ShoutOut({ view }: { view: HomeView }) {
   const [all, setAll] = useState(false);
   const hidden = people.length - namesShown;
   return (
-    <section
-      className="shout home-panel home-shout"
-      aria-label="Worth a shout-out"
-    >
+    <section className="shout home-shout" aria-label="Worth a shout-out">
       <h2>
         <Star size={16} fill="currentColor" aria-hidden="true" /> Worth a
         shout-out
@@ -590,7 +717,6 @@ export function Home() {
       readLine: string | null;
     }
   >("/v2/home");
-  const needs = useRef<HTMLDivElement>(null);
   const view = result.data;
   useHead(undefined, view?.summary);
   if (!view)
@@ -603,71 +729,46 @@ export function Home() {
           <Skeleton className="tall" label="key numbers" />
           <Skeleton className="tall" label="coaching" />
         </div>
-        <div className="home-row">
-          <Skeleton className="panel-size home-needs" label="needs you" />
-          <Skeleton className="panel-size home-week" label="the week" />
-          <Skeleton className="panel-size home-queues" label="queues" />
+        <div className="home-split">
+          <Skeleton className="panel-size" label="needs you" />
+          <Skeleton className="panel-size" label="the week" />
         </div>
       </>
     );
   return (
     <>
-      <Urgent
-        view={view}
-        open={() => {
-          needs.current?.scrollIntoView({ block: "center" });
-          needs.current?.querySelector<HTMLElement>("button")?.focus();
-        }}
-      />
-      {view.scheduleNotice && (
-        <p className="notice-line">
-          {view.scheduleNotice} <Link to="/schedule">Edit schedule</Link>
-        </p>
-      )}
-      <SinceLastPaste changes={view.sinceLast} read={view.readLine} />
-      {view.closing && <ClosingCard card={view.closing} />}
+      <Urgent view={view} />
       <FirstRow view={view} />
-      {view.calls && (
-        <Section title={"Calls \u00b7 this cycle"}>
-          <div className="panel-body">
-            <dl className="scorecard">
-              <div>
-                <dt>Answered</dt>
-                <dd>{view.calls.answered}</dd>
-              </div>
-              <div>
-                <dt>Miss %</dt>
-                <dd>{view.calls.missRate}</dd>
-              </div>
-              <div>
-                <dt>AHT</dt>
-                <dd>{view.calls.aht}</dd>
-              </div>
-            </dl>
-            <ul className="facts">
-              {view.calls.needs.map((row) => (
-                <li key={row.code + row.metric}>
-                  <Link to={"/agent/" + row.code + "#calls"}>
-                    {row.name}
-                    {" \u00b7 "}
-                    {row.metric}
-                  </Link>
-                </li>
-              ))}
-            </ul>
-          </div>
+      <SoFar view={view} />
+      <div className="home-split">
+        <div className="stack">
+          <NeedsYou view={view} />
+          <Exceptions view={view} />
+        </div>
+        <div className="home-stack">
+          <Week view={view} />
+          <Queues view={view} />
+          <Lateness view={view} />
+          <ShoutOut view={view} />
+        </div>
+      </div>
+      {(view.scheduleNotice ||
+        view.sinceLast ||
+        view.readLine ||
+        view.closing) && (
+        <Section title="Housekeeping" className="housekeeping">
+          {view.closing && <ClosingCard card={view.closing} />}
+          <SinceLastPaste changes={view.sinceLast} read={view.readLine} />
+          {view.scheduleNotice && (
+            <p className="notice-line">
+              {view.scheduleNotice}{" "}
+              <Link className="panel-link" to="/schedule">
+                Edit schedule
+              </Link>
+            </p>
+          )}
         </Section>
       )}
-      <div className="home-row" ref={needs}>
-        <NeedsYou view={view} />
-        <Week view={view} />
-        <Queues view={view} />
-      </div>
-      <div className="home-row">
-        <Exceptions view={view} />
-        <Lateness view={view} />
-        <ShoutOut view={view} />
-      </div>
     </>
   );
 }

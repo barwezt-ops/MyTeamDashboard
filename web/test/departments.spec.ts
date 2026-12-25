@@ -39,7 +39,7 @@ test("TEAM departments: column, filter, sort, profile, queue groups and legend",
     "11px",
   );
   await page.screenshot({ path: info.outputPath("departments-queues.png") });
-  await page.goto("/settings");
+  await page.goto("/settings#departments");
   await expect(page.getByLabel("Abbreviation legend")).toContainText(
     "WH=Women's Health",
   );

@@ -8,28 +8,36 @@ const tones = { "Needs coaching": "bad", Watch: "warn", "On track": "good" };
 export function Calls({ calls }: { calls: ProfileView["calls"] }) {
   const section = useRef<HTMLDivElement>(null),
     { hash } = useLocation();
+  const any = Object.values(calls).some((view) => view.hasData);
   useEffect(() => {
     if (hash === "#calls") section.current?.scrollIntoView();
   }, [hash]);
-  const [period, setPeriod] = useState<CallPeriod>("this"),
+  // Start on the newest period that has calls in it.
+  const [period, setPeriod] = useState<CallPeriod>(
+      () =>
+        (["this", "seven", "last"] as const).find(
+          (key) => calls[key].hasData,
+        ) ?? "this",
+    ),
     view = calls[period];
   return (
     <div id="calls" ref={section}>
       <Section
         title="Calls"
         action={
-          <label>
-            Period{" "}
-            <select
-              aria-label="Calls period"
-              value={period}
-              onChange={(e) => setPeriod(e.target.value as CallPeriod)}
-            >
-              <option value="this">This cycle</option>
-              <option value="last">Last cycle</option>
-              <option value="seven">Last 7 days</option>
-            </select>
-          </label>
+          any ? (
+            <label className="inline-field">
+              <select
+                aria-label="Calls period"
+                value={period}
+                onChange={(e) => setPeriod(e.target.value as CallPeriod)}
+              >
+                <option value="this">This cycle</option>
+                <option value="last">Last cycle</option>
+                <option value="seven">Last 7 days</option>
+              </select>
+            </label>
+          ) : undefined
         }
       >
         {!view.hasData ? (

@@ -81,7 +81,7 @@ test("settings: thresholds, staffing, layout, hours and theme", async ({
   page,
 }, info) => {
   test.setTimeout(120_000);
-  const clean = await openTeam(page, "/settings");
+  const clean = await openTeam(page, "/settings?tab=rules");
   await expect(
     page.getByRole("heading", { name: "Flags and thresholds" }),
   ).toBeVisible();
@@ -116,6 +116,8 @@ test("settings: thresholds, staffing, layout, hours and theme", async ({
   await page.getByRole("button", { name: "Save staffing baselines" }).click();
   await expect(page.getByRole("status")).toContainText("Staffing");
 
+  const sections = page.getByRole("navigation", { name: "Settings sections" });
+  await sections.getByRole("link", { name: "Reports" }).click();
   await page
     .getByLabel("Report layout", { exact: true })
     .fill("Agent\tLate\n{exception.name}\t{exception.late}");
@@ -127,7 +129,7 @@ test("settings: thresholds, staffing, layout, hours and theme", async ({
     page.getByRole("table", { name: "End of day report" }).locator("thead th"),
   ).toHaveText(["Agent", "Late"]);
 
-  await page.goto("/settings");
+  await page.goto("/settings#email-layout");
   await page.getByLabel("Account", { exact: true }).fill("Sample Account");
   await page.getByRole("button", { name: "Save attendance email" }).click();
   await expect(page.getByRole("status")).toContainText(
@@ -138,6 +140,7 @@ test("settings: thresholds, staffing, layout, hours and theme", async ({
     .fill("Sample review: {agent.name}");
   await page.getByRole("button", { name: "Save mpr layout" }).click();
   await expect(page.getByRole("status")).toContainText("MPR layout saved.");
+  await sections.getByRole("link", { name: "Attendance" }).click();
   // The status map is read-only.
   await expect(
     page.getByText("Every status seen for your team is mapped."),
@@ -160,7 +163,7 @@ test("settings: thresholds, staffing, layout, hours and theme", async ({
   ).toHaveValue("Sample review: Avery Stone");
   await page.keyboard.press("Escape");
 
-  await page.goto("/settings");
+  await page.goto("/settings#cycle");
   await page.getByLabel("Choose attendance read hours here").check();
   await page.getByLabel("Read from").selectOption("6");
   await page
