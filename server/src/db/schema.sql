@@ -209,3 +209,6 @@ CREATE TABLE IF NOT EXISTS comfort_preferences (id INTEGER PRIMARY KEY CHECK(id=
 CREATE TABLE IF NOT EXISTS sync_changes (id INTEGER PRIMARY KEY CHECK(id=1), value TEXT NOT NULL);
 -- A roster update refused because too many people vanished, until the owner answers.
 CREATE TABLE IF NOT EXISTS roster_hold (id INTEGER PRIMARY KEY CHECK(id=1), value TEXT NOT NULL);
+-- Company KPI rules the owner entered, and monthly reviews by cycle.
+CREATE TABLE IF NOT EXISTS kpi_preferences (id INTEGER PRIMARY KEY CHECK(id=1), value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS mpr_records (code TEXT NOT NULL, cycle_from TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY(code,cycle_from));
