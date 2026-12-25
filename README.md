@@ -174,6 +174,20 @@ To pick up late WFM changes to a finished cycle, add the tab's name to `config/s
 
 In Settings, **Lateness ladder** takes your company’s steps (incident number, minutes range, result). It ships empty and is information only. **Patterns to show** switches each pattern type off.
 
+## KPI & payroll
+
+**KPI & payroll** in the menu has three parts, each with a cycle switch:
+
+- **KPI standing** compares each person with your company's rules: quality levels, phone targets, lateness and break steps, and leave. It shows who has lost it, who is losing part, and who is one step away. Home and the profile show the same standing. It never works out a payment.
+- **Payroll check** lists the days WFM's sheet still counts against someone after you waived, corrected or cleared them, then the totals by person. Copy either table; TL comments and notes are never in them.
+- **Monthly reviews** drafts the MPR email from the recorded facts. You fill in the KPI shares, edit the expectations and copy it. The app remembers who is done and last cycle's KPI. Nothing is sent.
+
+The rules ship empty. Enter them under **Settings → Rules & targets → KPI rules**, or keep them in a private JSON file outside the repo and run `npm run kpi-rules -- <file.json>`. The file replaces every saved rule. The format is `kpiSchema` in `server/src/db/kpi.ts`; `fixtures/kpi.ts` has an invented example. Hold time can be a target, but the phone data does not include it, so it shows "no data".
+
+## When many people leave the team at once
+
+If the roster tab now lists someone under another lead, the app records the move and carries on, however many people it is. If more than 30% of the team disappears without the tab saying where they went, nothing changes. Home and Settings then name the people and ask you to confirm.
+
 ## Free VM deploy (optional, needs a card)
 
 ### 1. Create the project and budget
