@@ -1,10 +1,11 @@
 # memory.md — Team Dashboard
-_Last updated: 2026-12-24 for V3 Part 6 (stacked PRs awaiting owner review)._
+_Last updated: 2026-12-25 for the V3 merge and Windows deployment._
 
 
 > Public repo: no real names, codes, sheet IDs or env values in this file. Refer to config keys (e.g. `sources.master.sheetId`) and roles ("the owner", "the covered TL", "the STL").
 
 ## 1. Snapshot
+- **V3 merged and deployed (2026-12-25):** the owner approved merging PRs #39-#44 and deploying. Merged in order with merge commits; main and the installed checkout are at `45ab23e`, the same tree as the reviewed #44 head. Full gate on it: lint, typecheck, 426 unit tests (one existing skip), build:smoke and all 43 serial browser checks; GitHub checks green. Deployed with the unmodified updater after a consistent SQLite snapshot (`dashboard.pre-v3-deploy.db` in the data folder). Health and integrity ok; owner-entered tables and discrepancy comments unchanged. Sync All succeeded for every source. Paste summary and paste check work on the live paste (19 agents, MTD empty; 4 new, 3 cleared). The finished-cycle tab is not configured, so it is untested live; a refused paste is also untested live. The per-part "Not merged or deployed" notes below are dated history.
 - **V3 Parts 2-6 (2026-12-24):** the owner asked for Parts 2 to 6 to be finished without stopping between them, one branch and stacked PR per part. No merge or deployment is approved. Part 2 is on `feature/v3-owner-control`: gate passed (lint, typecheck, 409 unit tests with one existing skip, build:smoke, all 39 serial browser checks).
 - **V3 Part 6 (2026-12-24):** `feature/v3-comfort`, stacked on Part 5. Gate: lint, typecheck, 426 unit tests (one existing skip), all 43 browser checks (the last two fixed specs rerun on their own). Not merged or deployed; the paste summary and paste check are untested against a live paste.
 - **V3 Part 5 (2026-12-24):** `feature/v3-wfm-followup`, stacked on Part 4. Gate: lint, typecheck, 422 unit tests (one existing skip), build:smoke, all 42 browser checks. The previous release opened a database with the new tables. Not merged or deployed; the finished-cycle tab is untested against a live sheet.
@@ -111,6 +112,7 @@ _Last updated: 2026-12-24 for V3 Part 6 (stacked PRs awaiting owner review)._
 - Free VM: systemd reads root-only `/etc/team-dashboard.env`, data lives in `/var/lib/team-dashboard`, and Tailscale Serve proxies HTTPS to `127.0.0.1:3000`. The README retains Railway as an optional path.
 
 ## 5. Decisions log (append-only)
+- 2026-12-25 V3 release: the owner approved merging PRs #39-#44, then separately approved deploying with `update.cmd` and deleting `C:\dev\null`. Scoped to that release; it does not authorize merging this deployment-record PR.
 - 2026-12-24 V3 Part 6: "since your last paste" compares the open needs-you items before and after an attendance read (new, gone, facts changed). Remembered views live in browser localStorage, not the database. The 1:1 summary names NCNS/AWOL only, never a leave type, because Sick is health information. Ladder steps count per cycle and never trigger anything.
 - 2026-12-24 V3 Part 5: a TL comment counts as a request only when it names a waiver or exactly one status that differs from what WFM showed when the comment was first read (wfm_seen). Accept WFM's version drops that day's sheet comment from the effective day; app corrections still win. Backups carry wfm_requests without WFM's answer text. A finished-cycle tab never overrides a main Attendance row.
 - 2026-12-24 V3 Part 4: db/plan.ts layers the plan inside scheduleOf so rules and screens agree. A shift's listed end comes from the weekly template's range, else the owner's pattern, else the shift-length setting (ships empty); wrong-shift minutes defaults to 45 as specified. While a wrong shift is undecided, that day's missing time cannot raise an URGENT flag. 'Send to WFM' on that item arrives with Part 5.
@@ -209,7 +211,8 @@ _Last updated: 2026-12-24 for V3 Part 6 (stacked PRs awaiting owner review)._
 | 2026-11-28 | Replace QA as a full snapshot in one transaction, preserving duplicate audits; refuse failed reads, zero rows and a row-count drop greater than 50%. Unknown roster codes are skipped with a count warning; unchanged data is a successful `no change`. | Every read contains all cycles, and a failed or incomplete source must not erase prior evaluations. | Agent/date upserts or audit deduplication |
 
 ## 6. Known issues & tech debt
-- V3 Part 1: D7 cannot know leave continues unless today already has a row (planned leave is Part 2). 'Not in my attendance sheet' sits only on the Discrepancies item. The browser run rewrites the 12 `docs/design/calls-*` captures; they were left uncommitted. An agent's command error on 2026-12-24 left copies of committed repo files in `C:\dev\null` on the owner's PC; safe to delete.
+- 2026-12-25: a network firewall can replace the certificate on `docs.google.com`, so public CSV sources (roster, schedule, queues) fail with "fetch failed" while Google API sources still work. It comes and goes: one agent-run Sync All failed this way and the next in-app one passed. Never disable certificate checks; retry, or use another network.
+- V3 Part 1: D7 cannot know leave continues unless today already has a row (planned leave is Part 2). 'Not in my attendance sheet' sits only on the Discrepancies item. The browser run rewrites the 12 `docs/design/calls-*` captures; they were left uncommitted. The stray repo copies in `C:\dev\null` were removed on 2026-12-25 with the owner's approval, after checking every file matched a committed version.
 - Call stats source is shipped disabled and has not been connected to live data in this workstream. The full local gate and 16 synthetic screenshots passed. No feature validation remains pending locally; review and live-source connection are separate future owner steps. The existing latency test is unchanged and passed locally; consult the PR checks for authoritative CI status.
 - PR #35 is deployed. Its reviewed full gate passed: lint, typecheck, 345 unit tests (one existing skip), build:smoke and all 33 serial browser checks; reports.spec.ts stayed unchanged. Live visual acceptance remains pending because the native browser-control pipe was unavailable; read-only model/data checks and the manual backup passed. No coaching records were modified during acceptance checks.
 - During the PR #33 restart, Task Scheduler stopped the wrapper but left the managed Node host running. The existing updater control-pipe shutdown stopped it cleanly before starting the same scheduled task; no launcher or task configuration was changed.
@@ -269,6 +272,9 @@ _Last updated: 2026-12-24 for V3 Part 6 (stacked PRs awaiting owner review)._
 - **Process notes from reviews:** keep one phase per PR and stop at checkpoints; never push to the fork; memory.md/CLAUDE.md belong in the repo.
 
 ## 9. Changelog (append-only, newest first)
+
+### 2026-12-25 - V3 merged and deployed
+- Merged #39-#44, reran the full gate on main, took a snapshot, deployed `45ab23e` and compared every table before and after. The first syncs auto-cleared 77 open D1/D2/D7 items that had no owner comment. No code changes.
 
 ### 2026-12-24 - V3 Part 6: small things
 - The ten comfort items; browser tests updated for short names on screen.
