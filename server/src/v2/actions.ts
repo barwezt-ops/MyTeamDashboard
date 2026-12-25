@@ -530,6 +530,8 @@ const kindNames: Record<string, string> = {
   "agent-added": "Agent added",
   checklist: "Leaver checklist",
   "not-left": "Still here",
+  schedule: "Schedule change",
+  pattern: "Schedule pattern",
 };
 
 /** One line per change. Notes and comment text are never included. */

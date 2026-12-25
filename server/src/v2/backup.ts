@@ -1,4 +1,5 @@
 // Owner-entered records, plus the line history that cannot be fetched again.
+import { schedulePreferencesSchema } from "../db/plan.js";
 import { callPreferencesSchema } from "./callPreferences.js";
 import { z } from "zod";
 import { statuses } from "../api/dto.js";
@@ -119,6 +120,41 @@ export const ownerBackupSchema = z
       .optional(),
     reviewLists: z
       .array(z.strictObject({ key: text, value: arrayJson }))
+      .optional(),
+    schedulePatterns: z
+      .array(
+        z.strictObject({
+          code: text,
+          start_date: z.iso.date(),
+          pattern: json(
+            (value) => !!value && typeof value === "object",
+            "Invalid pattern",
+          ),
+        }),
+      )
+      .optional(),
+    scheduleChanges: z
+      .array(
+        z.strictObject({
+          code: text,
+          date: z.iso.date(),
+          raw: text,
+          status: text,
+          shift_start: text,
+          shift_end: text,
+        }),
+      )
+      .optional(),
+    schedulePreferences: z
+      .array(
+        z.strictObject({
+          id: z.literal(1),
+          value: json(
+            (value) => schedulePreferencesSchema.safeParse(value).success,
+            "Invalid schedule preferences",
+          ),
+        }),
+      )
       .optional(),
     departureChecks: z
       .array(
@@ -301,6 +337,9 @@ export type OwnerBackup = z.infer<typeof ownerBackupSchema>;
 
 // Delete order respects the follow-up foreign key. Insert order is the reverse.
 const tables = [
+  ["schedule_patterns", "schedulePatterns", "code,start_date"],
+  ["schedule_changes", "scheduleChanges", "code,date"],
+  ["schedule_preferences", "schedulePreferences", "id"],
   ["departure_checks", "departureChecks", "code,item"],
   ["agent_pauses", "agentPauses", "code,from_date"],
   ["coaching_excused", "coachingExcused", "code,cycle_from"],

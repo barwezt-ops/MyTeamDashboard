@@ -215,6 +215,7 @@ function flatOwner(owner: Rows["owner"]) {
                       row.code,
                       "item" in row && row.item,
                       "from_date" in row && row.from_date,
+                      "start_date" in row && row.start_date,
                       "cycle_from" in row && row.cycle_from,
                     ]
                       .filter(Boolean)

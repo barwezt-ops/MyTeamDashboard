@@ -48,7 +48,15 @@ import { breakStreak, findPatterns } from "./patterns.js";
 import { plannedDay, type LineHistory } from "./sources.js";
 import { readIncidents, incidentCandidates } from "./incidents.js";
 import { readSettings } from "./settings.js";
-import { shortDate } from "./templates.js";
+import { clockTime, shortDate } from "./templates.js";
+import {
+  addMinutes,
+  clockDiff,
+  patternsOf,
+  readCell,
+  schedulePreferences,
+  spanMinutes,
+} from "../db/plan.js";
 import { attendanceLabel } from "../db/corrections.js";
 
 export type CoachingRow = {
@@ -180,6 +188,13 @@ export function dashboardData(
   const pauses = pausesOf(db);
   const excusedNow = excusedIn(db, cycle.from);
   const hand = handAgentsOf(db);
+  const { wrongShiftMinutes, shiftLengthHours } = schedulePreferences(db);
+  const patterns = patternsOf(db);
+  // The last day the dated schedule tab has anything for the team.
+  const coveredUntil = db
+    .prepare("SELECT MAX(date) FROM schedule_days WHERE raw<>''")
+    .pluck()
+    .get() as string | null;
   const answered = new Set(
     all<{ id: string }>(
       "SELECT id FROM item_actions WHERE id LIKE 'leaver|%'",
@@ -319,16 +334,68 @@ export function dashboardData(
 
     const qa = qaFor(code);
     const currentQa = qa.filter((row) => within(row.date, cycle));
-    const patterns = findPatterns(days, current, isOff);
-    const flagDays = days.filter(counted);
-    const flagCycle = current.filter(counted);
+    const patternsFound = findPatterns(days, current, isOff);
+    // Login and logout both well before WFM's shift: the shift is likely wrong.
+    const length = (() => {
+      const own = patterns
+        .filter((row) => row.code === code)
+        .flatMap((row) => [...row.pattern.a, ...(row.pattern.b ?? [])]);
+      const template = lines.at(-1)
+        ? (JSON.parse(lines.at(-1)!.template) as string[])
+        : [];
+      for (const raw of template) {
+        const cell = readCell(raw, config.statusMap);
+        if (cell?.start && cell.end) return spanMinutes(cell.start, cell.end);
+      }
+      const shift = own.find((row) => row?.end);
+      if (shift) return spanMinutes(shift.start, shift.end);
+      return shiftLengthHours === null ? null : shiftLengthHours * 60;
+    })();
+    const wrongShifts = current.flatMap((day) => {
+      const early = wrongShiftMinutes;
+      if (
+        early === null ||
+        length === null ||
+        !day.shift ||
+        !day.login ||
+        !day.logout ||
+        !counted(day) ||
+        overrides.get(code + "|" + day.date)?.shift_start
+      )
+        return [];
+      const end = addMinutes(day.shift, length);
+      return clockDiff(day.login, day.shift) <= -early &&
+        clockDiff(day.logout, end) <= -early
+        ? [{ day, end }]
+        : [];
+    });
+    // Until the owner decides, that day's missing time cannot make URGENT.
+    const undecided = new Set(
+      wrongShifts
+        .filter(
+          ({ day }) =>
+            !dismissals.some(
+              (row) => row.id === flagId(code, cycle.from, "shift-" + day.date),
+            ),
+        )
+        .map(({ day }) => day.date),
+    );
+    const unsure = (day: DayFacts) =>
+      undecided.has(day.date) ? { ...day, missing: 0 } : day;
+    const flagDays = days.filter(counted).map(unsure);
+    const flagCycle = current.filter(counted).map(unsure);
     const dropped = current.filter((day) => !counted(day));
     const flagCounts = {
       ...counts,
       lateCount: counts.lateCount - dropped.filter(isLate).length,
       lateMinutes: counts.lateMinutes - sum(dropped.filter(isLate), "late"),
       missingMinutes:
-        counts.missingMinutes - sum(dropped.filter(isMissing), "missing"),
+        counts.missingMinutes -
+        sum(dropped.filter(isMissing), "missing") -
+        sum(
+          current.filter((day) => undecided.has(day.date) && isMissing(day)),
+          "missing",
+        ),
     };
     // Gone or paused agents raise nothing at all.
     const silent = !!left || !!pause || !!suggested;
@@ -347,7 +414,7 @@ export function dashboardData(
         latest: qa.at(-1) ?? null,
         evaluations: currentQa,
       },
-      patterns,
+      patterns: patternsFound,
     };
     const unexplained = (rows: DayFacts[]) =>
       rows.filter(
@@ -360,6 +427,15 @@ export function dashboardData(
     const actionable = silent
       ? []
       : [
+          ...wrongShifts.map(({ day, end }) => ({
+            kind: "shift-" + day.date,
+            severity: "SOON" as const,
+            action: "Review" as const,
+            reason: "Probably the wrong shift in WFM",
+            detail: `${shortDate(day.date)}: worked ${clockTime(day.login)} to ${clockTime(day.logout)}, but WFM has ${clockTime(day.shift)} to ${clockTime(end)}.`,
+            facts: [day.date],
+            worked: { date: day.date, start: day.login!, end: day.logout! },
+          })),
           ...callCandidates(code, calls, callRows, agent.active),
           ...incidentCandidates(
             incidents.filter((row) => !pauseOn(pauses, code, row.date)),
@@ -575,7 +651,7 @@ export function dashboardData(
       qa,
       qaAverage: average(currentQa),
       priorQaAverage: average(qa.filter((row) => within(row.date, prior))),
-      patterns,
+      patterns: patternsFound,
       breakStreak: breakStreak(days).length,
       flags,
       cycles: cycleTotals,
@@ -614,12 +690,20 @@ export function dashboardData(
         facts: [label],
       });
   }
+  const scheduleCoverage = coveredUntil
+    ? {
+        until: coveredUntil,
+        ended: coveredUntil < today,
+        soon: coveredUntil >= today && coveredUntil <= plusDays(today, 14),
+      }
+    : null;
   return {
     today,
     yesterday,
     cycle,
     prior,
     settings,
+    scheduleCoverage,
     agents,
     flags,
     lineHistory: history,

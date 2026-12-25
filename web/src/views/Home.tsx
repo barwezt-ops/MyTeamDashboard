@@ -1,5 +1,6 @@
 import { Why } from "../v2/Why";
 import { LeaverAnswer } from "../v2/People";
+import { WrongShift } from "../v2/WrongShift";
 import { ActionMenu, flagTarget } from "../v2/ActionMenu";
 import { BulkActions } from "../v2/Review";
 import { useRef, useState } from "react";
@@ -195,7 +196,9 @@ function NeedsYou({ view }: { view: HomeView }) {
         <small>{flag.detail}</small>
         <Why code={flag.code} dates={flag.dates ?? []} />
       </div>
-      {flag.kind === "leaver" ? (
+      {flag.worked ? (
+        <WrongShift code={flag.code} name={flag.name} worked={flag.worked} />
+      ) : flag.kind === "leaver" ? (
         <LeaverAnswer
           code={flag.code}
           name={flag.name}
@@ -598,6 +601,11 @@ export function Home() {
           needs.current?.querySelector<HTMLElement>("button")?.focus();
         }}
       />
+      {view.scheduleNotice && (
+        <p className="notice-line">
+          {view.scheduleNotice} <Link to="/schedule">Edit schedule</Link>
+        </p>
+      )}
       <FirstRow view={view} />
       {view.calls && (
         <Section title={"Calls \u00b7 this cycle"}>

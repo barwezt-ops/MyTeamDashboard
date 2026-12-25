@@ -257,7 +257,12 @@ export function homeView(data: DashboardData) {
       ["unpaid", "unpaid leave"],
       ["absent", "absent"],
       ["half day", "on a half day"],
-      ["not scheduled", "not on the schedule"],
+      [
+        "not scheduled",
+        data.scheduleCoverage?.ended
+          ? "with no shift since the schedule tab ended"
+          : "not on the schedule",
+      ],
     ] as const
   ).flatMap(([state, label]) => {
     const count = plan.filter((row) => row.state === state).length;
@@ -396,6 +401,7 @@ export function homeView(data: DashboardData) {
 
   return {
     today,
+    scheduleNotice: say.scheduleNotice(data.scheduleCoverage),
     reportDay: day,
     calls: callsHome(data),
     reportLabel,

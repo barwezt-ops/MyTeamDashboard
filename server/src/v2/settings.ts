@@ -7,6 +7,7 @@ import {
   attendancePreferences,
 } from "./attendancePreferences.js";
 import type { Db } from "../db/db.js";
+import { schedulePreferences, schedulePreferencesSchema } from "../db/plan.js";
 import { coachingTypes, followUpStates, measures, reasons } from "./choices.js";
 
 import { coachingLists } from "./coachingTemplate.js";
@@ -15,6 +16,7 @@ const count = z.number().int().positive().nullable().default(null);
 const fields = z.strictObject({
   ...callPreferencesSchema.shape,
   ...attendancePreferencesSchema.shape,
+  ...schedulePreferencesSchema.shape,
   excludedFinalStatuses: z
     .array(z.string().trim().min(1).max(200))
     .max(100)
@@ -139,6 +141,7 @@ export function readSettings(db: Db, cycleStartDay = 21): V2Settings {
     ...(preferences ? JSON.parse(preferences.value) : {}),
     ...(calls ? JSON.parse(calls.value) : {}),
     ...attendancePreferences(db),
+    ...schedulePreferences(db),
   });
   // A saved call-preferences row marks the one-time list addition. Later owner edits stay intact.
   if (!calls) result.coachingLists = appendCallChoices(result.coachingLists);
@@ -150,6 +153,8 @@ export function saveSettings(db: Db, settings: V2Settings) {
     coachingLists,
     followUpDays,
     ignoreMissingUnder,
+    wrongShiftMinutes,
+    shiftLengthHours,
     callTargets,
     callMinDays,
     callMinCalls,
@@ -160,6 +165,9 @@ export function saveSettings(db: Db, settings: V2Settings) {
     db.prepare(
       "INSERT INTO attendance_preferences VALUES(1,?) ON CONFLICT(id) DO UPDATE SET value=excluded.value",
     ).run(JSON.stringify({ ignoreMissingUnder }));
+    db.prepare(
+      "INSERT INTO schedule_preferences VALUES(1,?) ON CONFLICT(id) DO UPDATE SET value=excluded.value",
+    ).run(JSON.stringify({ wrongShiftMinutes, shiftLengthHours }));
     db.prepare(
       "INSERT INTO owner_settings(key,value) VALUES ('v2',?) ON CONFLICT(key) DO UPDATE SET value=excluded.value",
     ).run(JSON.stringify(legacy));

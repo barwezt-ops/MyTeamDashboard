@@ -422,6 +422,9 @@ export function Attendance() {
           Flagged only
         </label>
         <span className="toolbar-end">
+          <Link className="panel-link" to="/schedule">
+            Edit schedule →
+          </Link>
           <Link className="panel-link" to="/discrepancies">
             Review discrepancies →
           </Link>

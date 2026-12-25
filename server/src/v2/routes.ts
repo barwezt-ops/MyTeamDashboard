@@ -43,9 +43,10 @@ import { statusMapView } from "./statusMap.js";
 import { record } from "../db/journal.js";
 import { actionRoutes } from "./actionRoutes.js";
 import { peopleRoutes } from "./peopleRoutes.js";
+import { scheduleRoutes } from "./scheduleRoutes.js";
 import { openItems, unreadComments } from "./actions.js";
 import { reportDay } from "./home.js";
-import { shortName } from "./templates.js";
+import { shortName, planSources } from "./templates.js";
 import { boardView } from "./board.js";
 import {
   agentsOf,
@@ -62,6 +63,7 @@ export function v2Routes(db: Db, config: Config, today: () => string) {
   const router = Router();
   router.use(actionRoutes(db, config, today));
   router.use(peopleRoutes(db, config, today));
+  router.use(scheduleRoutes(db, config, today));
   const own = (agent: string) =>
     !!db
       .prepare("SELECT 1 FROM agents WHERE code=? AND owner_group='mine'")
@@ -128,9 +130,16 @@ export function v2Routes(db: Db, config: Config, today: () => string) {
               .get(params.code, params.date) as string | undefined) ?? "{}",
           ).lateness ?? "",
         ),
-        schedule:
-          scheduleOf(db, { from: params.date, to: params.date }, params.code)[0]
-            ?.raw ?? "Not on schedule",
+        schedule: (() => {
+          const planned = scheduleOf(
+            db,
+            { from: params.date, to: params.date },
+            params.code,
+          )[0];
+          return planned
+            ? `${planned.raw} (${planSources[planned.source ?? "dated"]})`
+            : "Not on schedule";
+        })(),
         override: owner ? `${owner.label}: ${owner.note}` : "None",
         decision:
           used?.effective ??

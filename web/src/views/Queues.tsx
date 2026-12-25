@@ -137,6 +137,11 @@ export function Queues() {
           line yet.
         </p>
       )}
+      <p>
+        <Link className="panel-link" to="/schedule">
+          Edit schedule →
+        </Link>
+      </p>
       <Board view={view} />
       <Coverage view={view} />
       <div className="queue-lower">

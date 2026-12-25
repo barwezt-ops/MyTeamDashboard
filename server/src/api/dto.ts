@@ -56,6 +56,9 @@ export interface ScheduleDay {
   raw: string;
   status: Status;
   shiftStart: string | null;
+  shiftEnd?: string;
+  /** Where the plan came from. Absent means the dated schedule tab. */
+  source?: "you" | "pattern" | "attendance";
 }
 export interface AttendanceDay {
   code: Code;

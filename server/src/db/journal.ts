@@ -17,6 +17,8 @@ const keys = {
   coaching_excused: ["code", "cycle_from"],
   owner_agents: ["code"],
   agents: ["code"],
+  schedule_patterns: ["code", "start_date"],
+  schedule_changes: ["code", "date"],
 } as const;
 export type JournalTable = keyof typeof keys;
 type Row = Record<string, string | number | null>;

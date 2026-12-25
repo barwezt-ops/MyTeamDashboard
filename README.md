@@ -158,6 +158,10 @@ When running from the installed checkout, use `npm run build:smoke` to check a b
 - **Pause** an agent (long sick, maternity, on hold, on loan) or **Excuse from coaching** for one cycle.
 - **Add agent** on Team adds someone before the TEAM tab lists them. The tab's details win once it does.
 
+## Schedule
+
+**Edit schedule** (from Attendance or Queues) holds your own plan: weekly patterns, one-off changes, day-off swaps and a pasted block with a preview. For each day the app uses the first of: your change or pattern, the shift on the attendance row, the dated schedule tab, the weekly template. A shift that ends earlier than it starts runs into the next day. No sheet is changed.
+
 ## Free VM deploy (optional, needs a card)
 
 ### 1. Create the project and budget

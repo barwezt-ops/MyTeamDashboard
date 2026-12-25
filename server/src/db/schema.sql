@@ -185,3 +185,12 @@ CREATE TABLE IF NOT EXISTS owner_agents (
  code TEXT PRIMARY KEY, first_name TEXT NOT NULL, full_name TEXT NOT NULL, account TEXT NOT NULL DEFAULT '',
  line TEXT NOT NULL DEFAULT '', hire_date TEXT NOT NULL DEFAULT '', merged INTEGER NOT NULL DEFAULT 0
 );
+-- Schedule: the owner's weekly patterns and one-off changes.
+CREATE TABLE IF NOT EXISTS schedule_patterns (
+ code TEXT NOT NULL, start_date TEXT NOT NULL, pattern TEXT NOT NULL, PRIMARY KEY(code,start_date)
+);
+CREATE TABLE IF NOT EXISTS schedule_changes (
+ code TEXT NOT NULL, date TEXT NOT NULL, raw TEXT NOT NULL, status TEXT NOT NULL,
+ shift_start TEXT NOT NULL DEFAULT '', shift_end TEXT NOT NULL DEFAULT '', PRIMARY KEY(code,date)
+);
+CREATE TABLE IF NOT EXISTS schedule_preferences (id INTEGER PRIMARY KEY CHECK(id=1), value TEXT NOT NULL);
