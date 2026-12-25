@@ -89,7 +89,11 @@ export function gridCells(
     recorded: !!day.attendance,
     correction: day.attendance?.correction ?? null,
     label: day.attendance ? attendanceLabel(day.attendance) : null,
-    status: heatStatus(day.attendance, day.schedule?.status ?? null),
+    // A past day with nothing recorded must not look like a day off.
+    status:
+      !day.attendance && day.date < today
+        ? null
+        : heatStatus(day.attendance, day.schedule?.status ?? null),
     // Planned days that have not been reported are drawn as outlines.
     planned: !day.attendance && day.date >= today,
     late: day.attendance?.late || null,

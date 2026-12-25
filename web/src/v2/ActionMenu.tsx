@@ -9,6 +9,7 @@ import { ErrorNotice } from "../components/ui";
 import { useShared } from "./context";
 import { DayEditor } from "./DayEditor";
 import { LeaveDialog, PauseDialog } from "./People";
+import { SendToWfm } from "./SendToWfm";
 
 export type Part = "late" | "missing" | "break" | "absence";
 export const partNames: Record<Part, string> = {
@@ -181,7 +182,7 @@ function Actions({
   edit: () => void;
 }) {
   const [step, setStep] = useState<"" | "clear" | "hide" | "remind">("");
-  const [person, setPerson] = useState<"" | "leave" | "pause">("");
+  const [person, setPerson] = useState<"" | "leave" | "pause" | "wfm">("");
   const [dates, setDates] = useState(target.dates);
   const [parts, setParts] = useState<Part[]>(target.parts);
   const [note, setNote] = useState("");
@@ -217,6 +218,16 @@ function Actions({
       : [...list, value];
   if (person === "leave")
     return <LeaveDialog code={target.code} name={target.name} close={close} />;
+  if (person === "wfm")
+    return (
+      <SendToWfm
+        code={target.code}
+        name={target.name}
+        dates={target.dates}
+        today={today}
+        close={close}
+      />
+    );
   if (person === "pause")
     return (
       <PauseDialog
@@ -304,6 +315,13 @@ function Actions({
               </button>
               {!target.hideOnly && (
                 <>
+                  <button
+                    type="button"
+                    className="secondary"
+                    onClick={() => setPerson("wfm")}
+                  >
+                    Send to WFM
+                  </button>
                   <button
                     type="button"
                     className="secondary"

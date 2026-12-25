@@ -194,3 +194,14 @@ CREATE TABLE IF NOT EXISTS schedule_changes (
  shift_start TEXT NOT NULL DEFAULT '', shift_end TEXT NOT NULL DEFAULT '', PRIMARY KEY(code,date)
 );
 CREATE TABLE IF NOT EXISTS schedule_preferences (id INTEGER PRIMARY KEY CHECK(id=1), value TEXT NOT NULL);
+-- WFM follow-up. wfm_requests is the owner's record; wfm_seen notes when a TL
+-- comment was first read and what WFM showed then.
+CREATE TABLE IF NOT EXISTS wfm_requests (
+ code TEXT NOT NULL, date TEXT NOT NULL, requested TEXT NOT NULL DEFAULT '', asked_on TEXT NOT NULL,
+ prior_answer TEXT NOT NULL DEFAULT '', closed TEXT NOT NULL DEFAULT '', PRIMARY KEY(code,date)
+);
+CREATE TABLE IF NOT EXISTS wfm_seen (
+ code TEXT NOT NULL, date TEXT NOT NULL, first_seen TEXT NOT NULL, original TEXT NOT NULL, PRIMARY KEY(code,date)
+);
+CREATE TABLE IF NOT EXISTS followup_preferences (id INTEGER PRIMARY KEY CHECK(id=1), value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS finished_changes (id INTEGER PRIMARY KEY CHECK(id=1), value TEXT NOT NULL);

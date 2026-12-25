@@ -171,6 +171,8 @@ export interface SyncStatus {
   /** Team agents whose MTD lateness differs from their daily rows. */
   mtdMismatch?: { code: Code; name: string }[];
   attendanceThrough?: string | null;
+  /** Working days with no attendance, or fewer people than the day before. */
+  missingDays?: { date: string; text: string }[];
   mtdSyncedOn?: string | null;
   jobs: Record<
     string,

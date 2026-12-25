@@ -162,6 +162,14 @@ When running from the installed checkout, use `npm run build:smoke` to check a b
 
 **Edit schedule** (from Attendance or Queues) holds your own plan: weekly patterns, one-off changes, day-off swaps and a pasted block with a preview. For each day the app uses the first of: your change or pattern, the shift on the attendance row, the dated schedule tab, the weekly template. A shift that ends earlier than it starts runs into the next day. No sheet is changed.
 
+## WFM follow-up and closing a cycle
+
+**Attendance → WFM follow-up** lists what you asked WFM to change, from TL comments and **Send to WFM**. A request is Done when the sheet matches. **Copy email** and **Copy TL comment** prepare text; nothing is sent. The wording is editable in Settings.
+
+For the first days of a new cycle, Home shows **Closing {month} cycle**. **Cycle closed** hides it.
+
+To pick up late WFM changes to a finished cycle, add the tab's name to `config/sources.local.json` as `sources.attendance.paste.finishedTab`. It needs the same columns as the Attendance tab, and the Attendance tab wins for the same agent and date.
+
 ## Free VM deploy (optional, needs a card)
 
 ### 1. Create the project and budget

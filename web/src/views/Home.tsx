@@ -1,6 +1,12 @@
 import { Why } from "../v2/Why";
 import { LeaverAnswer } from "../v2/People";
 import { WrongShift } from "../v2/WrongShift";
+import {
+  ClosingCard,
+  CycleFlagList,
+  FlagCycleSelect,
+  type Closing,
+} from "../v2/Closing";
 import { ActionMenu, flagTarget } from "../v2/ActionMenu";
 import { BulkActions } from "../v2/Review";
 import { useRef, useState } from "react";
@@ -146,6 +152,7 @@ function NeedsYou({ view }: { view: HomeView }) {
   const { openAgent } = useShared();
   const navigate = useNavigate();
   const [ticked, setTicked] = useState<Set<string>>(new Set());
+  const [past, setPast] = useState("");
   const urgent = view.needs.filter((flag) => flag.severity === "URGENT");
   const open = view.needs.length + (view.paceSummary ? 1 : 0);
   const pace = view.paceSummary && (
@@ -229,8 +236,9 @@ function NeedsYou({ view }: { view: HomeView }) {
       number="01"
       className="home-panel home-needs"
       action={
-        <span className="panel-note">
-          {urgent.length} urgent · {open} open
+        <span className="panel-note need-head">
+          <FlagCycleSelect value={past} onChange={setPast} />
+          {!past && `${urgent.length} urgent · ${open} open`}
         </span>
       }
     >
@@ -241,7 +249,9 @@ function NeedsYou({ view }: { view: HomeView }) {
         today={view.today}
         done={() => setTicked(new Set())}
       />
-      {open ? (
+      {past ? (
+        <CycleFlagList cycle={past} />
+      ) : open ? (
         <ul className="panel-scroll needs-list" tabIndex={0}>
           {view.needs.slice(0, split).map(row)}
           {pace}
@@ -571,7 +581,7 @@ function ShoutOut({ view }: { view: HomeView }) {
 }
 
 export function Home() {
-  const result = useView<HomeView>("/v2/home");
+  const result = useView<HomeView & { closing: Closing }>("/v2/home");
   const needs = useRef<HTMLDivElement>(null);
   const view = result.data;
   useHead(undefined, view?.summary);
@@ -606,6 +616,7 @@ export function Home() {
           {view.scheduleNotice} <Link to="/schedule">Edit schedule</Link>
         </p>
       )}
+      {view.closing && <ClosingCard card={view.closing} />}
       <FirstRow view={view} />
       {view.calls && (
         <Section title={"Calls \u00b7 this cycle"}>

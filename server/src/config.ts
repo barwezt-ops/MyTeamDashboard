@@ -79,6 +79,8 @@ const attendance = source.extend({
       endHour: z.number().int().min(0).max(24).default(24),
       /** Label in the Exceeded column for an exceeded break ("Exceeded"). */
       breakExceededLabel: z.string().trim().min(1).optional(),
+      /** A second tab holding the finished cycle, for late WFM changes. */
+      finishedTab: z.string().trim().min(1).max(100).optional(),
     })
     .refine(
       (value) => value.startHour !== value.endHour,

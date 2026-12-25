@@ -1,3 +1,4 @@
+import { WfmFollowup } from "../v2/WfmFollowup";
 import { Why } from "../v2/Why";
 import { ActionMenu } from "../v2/ActionMenu";
 import {
@@ -360,16 +361,27 @@ export function Attendance() {
       <Skeleton className="screen-size" label="attendance grid" />
     );
   const trends = params.get("view") === "trends";
+  const wfm = params.get("view") === "wfm";
   const tabs = (
     <nav className="tabs" aria-label="Attendance sections">
-      <Link to="/attendance" aria-current={trends ? undefined : "page"}>
+      <Link to="/attendance" aria-current={trends || wfm ? undefined : "page"}>
         Grid
       </Link>
       <Link to="?view=trends" aria-current={trends ? "page" : undefined}>
         Trends
       </Link>
+      <Link to="?view=wfm" aria-current={wfm ? "page" : undefined}>
+        WFM follow-up
+      </Link>
     </nav>
   );
+  if (wfm)
+    return (
+      <>
+        {tabs}
+        <WfmFollowup />
+      </>
+    );
   if (trends)
     return (
       <>

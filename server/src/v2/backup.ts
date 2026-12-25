@@ -1,5 +1,6 @@
 // Owner-entered records, plus the line history that cannot be fetched again.
 import { schedulePreferencesSchema } from "../db/plan.js";
+import { followupSchema } from "../db/followup.js";
 import { callPreferencesSchema } from "./callPreferences.js";
 import { z } from "zod";
 import { statuses } from "../api/dto.js";
@@ -120,6 +121,30 @@ export const ownerBackupSchema = z
       .optional(),
     reviewLists: z
       .array(z.strictObject({ key: text, value: arrayJson }))
+      .optional(),
+    wfmRequests: z
+      .array(
+        z.strictObject({
+          code: text,
+          date: z.iso.date(),
+          requested: text,
+          asked_on: z.iso.date(),
+          // WFM's own words stay on this PC, so this is restored empty.
+          prior_answer: z.literal("").optional(),
+          closed: text,
+        }),
+      )
+      .optional(),
+    followupPreferences: z
+      .array(
+        z.strictObject({
+          id: z.literal(1),
+          value: json(
+            (value) => followupSchema.safeParse(value).success,
+            "Invalid follow-up preferences",
+          ),
+        }),
+      )
       .optional(),
     schedulePatterns: z
       .array(
@@ -337,6 +362,8 @@ export type OwnerBackup = z.infer<typeof ownerBackupSchema>;
 
 // Delete order respects the follow-up foreign key. Insert order is the reverse.
 const tables = [
+  ["wfm_requests", "wfmRequests", "code,date"],
+  ["followup_preferences", "followupPreferences", "id"],
   ["schedule_patterns", "schedulePatterns", "code,start_date"],
   ["schedule_changes", "scheduleChanges", "code,date"],
   ["schedule_preferences", "schedulePreferences", "id"],
@@ -366,6 +393,7 @@ const tables = [
 
 // Free-text notes stay on this PC, so these tables are read without them.
 const columns: Partial<Record<string, string>> = {
+  wfm_requests: "code,date,requested,asked_on,closed",
   coachings:
     "id,code,date,type,reasons,evidence,what_happened,what_was_said,next_step,acknowledged,measure,target,created_at",
   attendance_corrections: "code,date,label,status",

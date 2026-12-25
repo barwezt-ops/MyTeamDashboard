@@ -24,6 +24,7 @@ import { api } from "../api";
 import { Avatar, ProgressRing, SegmentedControl } from "../components/design";
 import { DataTable, Empty, ErrorNotice, Section } from "../components/ui";
 import { useHead, useShared, useView } from "../v2/context";
+import { CycleSelect } from "../v2/parts";
 import { copy, downloadCsv, tableHtml, tableText } from "../v2/copy";
 import { useSave } from "../v2/dialogs";
 import { LoadError, Person, Skeleton, useCopy } from "../v2/parts";
@@ -1341,7 +1342,10 @@ function Fairness({ view }: { view: CoachingView }) {
 
 export function Coaching() {
   const [params, setParams] = useSearchParams();
-  const result = useView<CoachingView>("/v2/coaching");
+  const cycle = params.get("cycle");
+  const result = useView<
+    CoachingView & { cycles: { from: string; to: string }[] }
+  >("/v2/coaching" + (cycle ? `?cycle=${encodeURIComponent(cycle)}` : ""));
   const view = result.data;
   useHead("Coaching", view?.summary);
   const { openAgent } = useShared();
@@ -1350,9 +1354,12 @@ export function Coaching() {
   const go: Go = (next, agent, extra = {}) =>
     setParams(
       Object.fromEntries(
-        Object.entries({ view: next, agent: agent ?? "", ...extra }).filter(
-          ([, value]) => value,
-        ),
+        Object.entries({
+          view: next,
+          agent: agent ?? "",
+          cycle: cycle ?? "",
+          ...extra,
+        }).filter(([, value]) => value),
       ),
     );
   if (!view)
@@ -1368,13 +1375,22 @@ export function Coaching() {
         {tabs.map(([key, label]) => (
           <Link
             key={key}
-            to={`?view=${key}${known ? `&agent=${known}` : ""}`}
+            to={`?view=${key}${known ? `&agent=${known}` : ""}${cycle ? `&cycle=${cycle}` : ""}`}
             aria-current={tab === key ? "page" : undefined}
           >
             {label}
           </Link>
         ))}
       </nav>
+      {(tab === "overview" || tab === "fairness") && (
+        <div className="toolbar">
+          <CycleSelect
+            cycles={view.cycles}
+            value={view.cycle.from}
+            onChange={(from) => setParams({ view: tab, cycle: from })}
+          />
+        </div>
+      )}
       {tab === "prep" ? (
         <>
           <div className="toolbar">

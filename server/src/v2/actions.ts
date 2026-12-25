@@ -531,6 +531,10 @@ const kindNames: Record<string, string> = {
   checklist: "Leaver checklist",
   "not-left": "Still here",
   schedule: "Schedule change",
+  "wfm-sent": "Sent to WFM",
+  "wfm-again": "Asked WFM again",
+  "wfm-accept": "Accepted WFM's version",
+  "wfm-dismiss": "WFM request dismissed",
   pattern: "Schedule pattern",
 };
 
