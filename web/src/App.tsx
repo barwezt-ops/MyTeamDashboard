@@ -8,8 +8,13 @@ import {
   Routes,
   useLocation,
 } from "react-router-dom";
-import { Moon, Sun } from "lucide-react";
-import { navigation, ShellHeader, CommandPalette } from "./components/Shell";
+import { Menu, Moon, Sun } from "lucide-react";
+import {
+  navigation,
+  phoneBar,
+  ShellHeader,
+  CommandPalette,
+} from "./components/Shell";
 import { Styleguide } from "./views/Styleguide";
 import { Home } from "./views/Home";
 import { Attendance } from "./views/Attendance";
@@ -19,7 +24,7 @@ import { Quality } from "./views/Quality";
 import { Queues } from "./views/Queues";
 import { Schedule } from "./views/Schedule";
 import { Reports } from "./views/Reports";
-import { Toast } from "./components/design";
+import { Modal, Toast } from "./components/design";
 import { SharedContext, type PageHead } from "./v2/context";
 import type { Scope, SyncStatus } from "../../server/src/api/dto";
 import { api, useApi } from "./api";
@@ -50,6 +55,7 @@ function Dashboard({
 }) {
   const scope: Scope = "mine";
   const [palette, setPalette] = useState(false);
+  const [more, setMore] = useState(false);
   const [drawer, setDrawer] = useState<string | null>(null);
   const status = useApi<SyncStatus>("/sync/status");
   const location = useLocation();
@@ -116,6 +122,10 @@ function Dashboard({
     Coaching: badges.data?.coachingDue,
     Review: badges.data?.review,
   };
+  const navName = (label: string) =>
+    badge[label]
+      ? `${label}, ${badge[label]} ${label === "Home" ? "urgent" : label === "Review" ? "open" : "coachings due"}`
+      : label;
   useEffect(() => {
     const timer = window.setInterval(
       status.reload,
@@ -152,11 +162,11 @@ function Dashboard({
                   to={to}
                   end={to === "/"}
                   title={label}
-                  aria-label={
-                    badge[label]
-                      ? `${label}, ${badge[label]} ${label === "Home" ? "urgent" : label === "Review" ? "open" : "coachings due"}`
-                      : label
+                  className={({ isActive }) =>
+                    (isActive ? "active" : "") +
+                    (phoneBar.includes(label) ? "" : " not-on-phone")
                   }
+                  aria-label={navName(label)}
                 >
                   <Icon size={18} />
                   <span>{label}</span>
@@ -170,14 +180,23 @@ function Dashboard({
                   )}
                 </NavLink>
               ))}
+              <button
+                type="button"
+                className={
+                  "nav-more" +
+                  (navigation.some(
+                    ({ to, label }) =>
+                      to === location.pathname && !phoneBar.includes(label),
+                  )
+                    ? " active"
+                    : "")
+                }
+                onClick={() => setMore(true)}
+              >
+                <Menu size={18} />
+                <span>More</span>
+              </button>
             </nav>
-            <Link
-              className="styleguide-link"
-              to="/styleguide"
-              title="Styleguide"
-            >
-              Aa <span>Styleguide</span>
-            </Link>
           </div>
           <div className="sidebar-bottom">
             <div className="user">
@@ -190,6 +209,16 @@ function Dashboard({
                 {user.firstName ?? user.rosterName.split(/\s+/)[0]}
               </span>
             </div>
+            <button
+              className="icon-button theme-button"
+              aria-label={
+                dark ? "Switch to light theme" : "Switch to dark theme"
+              }
+              title={dark ? "Light theme" : "Dark theme"}
+              onClick={toggle}
+            >
+              {dark ? <Sun size={18} /> : <Moon size={18} />}
+            </button>
           </div>
         </aside>
         <div className="workspace">
@@ -250,6 +279,30 @@ function Dashboard({
             </Routes>
           </main>
         </div>
+        {more && (
+          <Modal title="More screens" close={() => setMore(false)}>
+            <nav className="more-screens" aria-label="More screens">
+              {navigation
+                .filter(({ label }) => !phoneBar.includes(label))
+                .map(({ to, label, Icon }) => (
+                  <Link
+                    key={to}
+                    to={to}
+                    aria-label={navName(label)}
+                    onClick={() => setMore(false)}
+                  >
+                    <Icon size={18} />
+                    {label}
+                    {!!badge[label] && (
+                      <span className="nav-count" aria-hidden="true">
+                        {badge[label]}
+                      </span>
+                    )}
+                  </Link>
+                ))}
+            </nav>
+          </Modal>
+        )}
         {palette && (
           <CommandPalette
             close={() => setPalette(false)}

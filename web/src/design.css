@@ -64,6 +64,11 @@
   --bad-bg: #512f29;
   --info: #bfd3f1;
   --info-bg: #2b3e56;
+  --heat-present: #8fb8a0;
+  --heat-late: #dda468;
+  --heat-missing: #d58a7b;
+  --heat-off: #34493f;
+  --heat-leave: #9db3d6;
   --bg: var(--paper);
   --panel: var(--surface);
   --text: var(--ink);
@@ -180,12 +185,41 @@ input:focus-visible {
   background: var(--gold);
   color: #1e3a32;
 }
-.styleguide-link {
+.sidebar-bottom {
   display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.sidebar .theme-button {
+  color: var(--forest-text);
+  border: 0;
+  background: none;
+}
+.sidebar .theme-button:hover {
+  background: #36574d;
+}
+.sidebar nav .nav-more {
+  display: none;
+}
+.more-screens {
+  display: grid;
+  gap: 4px;
+}
+.more-screens a {
+  display: flex;
+  align-items: center;
   gap: 12px;
-  padding: 12px 10px;
-  color: var(--forest-muted);
-  margin-top: 24px;
+  min-height: 48px;
+  padding: 8px 12px;
+  border-radius: 10px;
+  font-weight: 600;
+  font-size: 15px;
+}
+.more-screens a:hover {
+  background: var(--surface-2);
+}
+.more-screens a:focus {
+  background: var(--surface-2);
 }
 .workspace {
   min-width: 0;
@@ -195,19 +229,22 @@ input:focus-visible {
   gap: 16px;
 }
 .shell-tools {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
-  padding: 8px 28px 0;
+  display: none;
 }
 .shell-header {
   display: flex;
   align-items: flex-end;
-  flex-wrap: wrap;
   gap: 16px 24px;
 }
 .shell-header > div:first-child {
-  flex: 1 1 400px;
+  flex: 1 1 0;
+  min-width: 0;
+}
+.shell-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 14px;
 }
 .shell-header h1,
 .page-header h1,
@@ -220,8 +257,8 @@ input:focus-visible {
 }
 .shell-actions {
   display: flex;
-  flex-direction: column;
-  align-items: flex-end;
+  align-items: center;
+  flex: none;
   gap: 8px;
 }
 .command-trigger {
@@ -241,21 +278,46 @@ kbd {
   margin-left: auto;
 }
 .freshness {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
   font-size: 11.5px;
+  font-weight: 500;
   color: var(--muted);
-  text-align: right;
+  white-space: nowrap;
 }
 .freshness i {
-  font-style: normal;
-  color: var(--good);
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--good);
 }
-.freshness.bad,
-.freshness.bad i {
+.freshness.waiting i {
+  background: var(--gold);
+}
+.freshness.bad {
+  background: var(--bad-bg);
   color: var(--bad);
 }
-.freshness.waiting,
-.freshness.waiting i {
-  color: var(--warn-text);
+.freshness.bad i {
+  background: var(--bad);
+}
+.freshness-list {
+  list-style: none;
+  margin: 0;
+  padding: 4px 8px 8px;
+  max-width: 320px;
+}
+.freshness-list li {
+  padding: 6px 0;
+  border-bottom: 1px solid var(--line-soft);
+}
+.freshness-list + .panel-link {
+  display: block;
+  padding: 4px 8px 8px;
 }
 .page-header p,
 .summary {
@@ -322,6 +384,12 @@ a.primary {
 button.primary:hover:not(:disabled) {
   background: #2f5d50;
 }
+/* The forest green disappears on a dark page, so the main action turns light. */
+[data-theme="dark"] :is(button, a).primary,
+[data-theme="dark"] button.primary:hover:not(:disabled) {
+  background: var(--accent);
+  color: #1a2b24;
+}
 button.danger,
 .severity.urgent {
   background: #9c3527;
@@ -345,7 +413,7 @@ td {
   border-color: var(--line-soft);
 }
 .table-scroll {
-  max-height: 520px;
+  max-height: none;
 }
 .numeric {
   text-align: right;
@@ -394,8 +462,8 @@ td {
   gap: 8px 16px;
   padding: 12px 16px;
   border-radius: 12px;
-  color: #fbf8f2;
-  background: #9c3527;
+  color: var(--bad);
+  background: var(--bad-bg);
 }
 .urgent-strip > span:not(.urgent-dot) {
   flex: 1 1 280px;
@@ -405,20 +473,10 @@ td {
   height: 9px;
   flex: none;
   border-radius: 50%;
-  background: #fbf8f2;
-  animation: urgent-pulse 1.8s infinite;
-}
-@keyframes urgent-pulse {
-  0% {
-    box-shadow: 0 0 0 0 #fbf8f2aa;
-  }
-  70%,
-  100% {
-    box-shadow: 0 0 0 8px #fbf8f200;
-  }
+  background: var(--bad);
 }
 .urgent-action {
-  border: 1px solid #fbf8f2;
+  border: 1px solid currentColor;
   border-radius: 999px;
   padding: 6px 14px;
 }
@@ -893,8 +951,7 @@ dialog::backdrop {
   }
   .brand > span,
   .sidebar nav a > span,
-  .sidebar .user,
-  .styleguide-link span {
+  .sidebar .user {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -913,9 +970,6 @@ dialog::backdrop {
   }
   .content {
     padding: 24px 20px;
-  }
-  .shell-tools {
-    padding-right: 20px;
   }
 }
 @media (max-width: 767px) {
@@ -936,24 +990,36 @@ dialog::backdrop {
     z-index: 3;
   }
   .sidebar .brand,
-  .styleguide-link {
+  .sidebar nav a.not-on-phone {
     display: none;
+  }
+  .sidebar nav .nav-more {
+    display: flex;
   }
   .sidebar-main {
     padding: 0;
   }
   .sidebar nav {
     display: grid;
-    grid-template-columns: repeat(9, minmax(0, 1fr));
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 0;
   }
-  .sidebar nav a {
+  .sidebar nav :is(a, .nav-more) {
+    align-items: center;
+    justify-content: center;
     min-height: 52px;
     padding: 6px 0;
     gap: 4px;
     flex-direction: column;
-    font-size: 8px;
+    color: inherit;
+    font-size: 11px;
+    font-weight: 500;
     border-radius: 8px;
+  }
+  .sidebar nav a.active,
+  .sidebar nav .nav-more.active {
+    background: #f4efe6;
+    color: #1e3a32;
   }
   .sidebar nav a > span {
     position: static;
@@ -963,8 +1029,8 @@ dialog::backdrop {
     overflow: visible;
   }
   .sidebar nav svg {
-    width: 17px;
-    height: 17px;
+    width: 20px;
+    height: 20px;
   }
   .sidebar-bottom {
     display: none;
@@ -979,8 +1045,16 @@ dialog::backdrop {
       calc(var(--phone-nav-height) + env(safe-area-inset-bottom, 0px) + 24px);
   }
   .shell-tools {
+    display: flex;
+    align-items: center;
     min-height: 44px;
     padding: 8px 16px 0;
+  }
+  .shell-header {
+    flex-wrap: wrap;
+  }
+  .shell-header > div:first-child {
+    flex-basis: 100%;
   }
   .shell-header h1,
   .page-header h1 {
@@ -988,10 +1062,13 @@ dialog::backdrop {
   }
   .shell-actions {
     width: 100%;
-    align-items: stretch;
   }
-  .freshness {
-    text-align: left;
+  .shell-actions > * {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .shell-actions kbd {
+    display: none;
   }
   .design-metrics {
     grid-template-columns: 1fr;

@@ -136,9 +136,21 @@ export function freshness(status: SyncStatus, now = Date.now()) {
   );
   if (failed) parts.unshift("Last sync failed");
   if (status.running) parts.unshift(`Syncing ${status.running}`);
+  const headline = status.running
+    ? `Syncing ${status.running}`
+    : failed
+      ? "Last sync failed"
+      : through
+        ? `Results through ${shortDate(through)}`
+        : roster
+          ? "No attendance yet"
+          : "Awaiting first sync";
   return {
     tone: failed ? "bad" : stale || status.running ? "waiting" : "good",
     text: parts.join(" · "),
+    /** What the header shows. The parts open under it. */
+    headline,
+    parts,
   };
 }
 
