@@ -1,10 +1,11 @@
 # memory.md — Team Dashboard
-_Last updated: 2026-12-25 for the V3 merge and Windows deployment._
+_Last updated: 2026-12-25 for the V3 polish pass (awaiting owner review)._
 
 
 > Public repo: no real names, codes, sheet IDs or env values in this file. Refer to config keys (e.g. `sources.master.sheetId`) and roles ("the owner", "the covered TL", "the STL").
 
 ## 1. Snapshot
+- **V3 polish (2026-12-25):** `feature/v3-polish`. After V3 went live the owner said it looked bad and missed things a team lead needs. Every screen was photographed and clicked on a private copy of the live data (desktop, phone, dark) and reworked. Gate: lint, typecheck, 432 unit tests (one existing skip), build:smoke, all 43 serial browser checks. One earlier unit run failed the 300 ms Trends speed check (335 ms) on a busy PC; it passed on every rerun and the Trends code is unchanged. Not merged or deployed. No database, sync, config or rule changes.
 - **V3 merged and deployed (2026-12-25):** the owner approved merging PRs #39-#44 and deploying. Merged in order with merge commits; main and the installed checkout are at `45ab23e`, the same tree as the reviewed #44 head. Full gate on it: lint, typecheck, 426 unit tests (one existing skip), build:smoke and all 43 serial browser checks; GitHub checks green. Deployed with the unmodified updater after a consistent SQLite snapshot (`dashboard.pre-v3-deploy.db` in the data folder). Health and integrity ok; owner-entered tables and discrepancy comments unchanged. Sync All succeeded for every source. Paste summary and paste check work on the live paste (19 agents, MTD empty; 4 new, 3 cleared). The finished-cycle tab is not configured, so it is untested live; a refused paste is also untested live. The per-part "Not merged or deployed" notes below are dated history.
 - **V3 Parts 2-6 (2026-12-24):** the owner asked for Parts 2 to 6 to be finished without stopping between them, one branch and stacked PR per part. No merge or deployment is approved. Part 2 is on `feature/v3-owner-control`: gate passed (lint, typecheck, 409 unit tests with one existing skip, build:smoke, all 39 serial browser checks).
 - **V3 Part 6 (2026-12-24):** `feature/v3-comfort`, stacked on Part 5. Gate: lint, typecheck, 426 unit tests (one existing skip), all 43 browser checks (the last two fixed specs rerun on their own). Not merged or deployed; the paste summary and paste check are untested against a live paste.
@@ -41,6 +42,7 @@ _Last updated: 2026-12-25 for the V3 merge and Windows deployment._
 - **Earlier authorized completion:** merge the attendance follow-up after green CI, deploy via `update.cmd`, run All and report live flags, corrections/waivers and the MTD message. These are dated attendance checkpoints; QA approval and validation are recorded in the 2026-11-28 snapshot above.
 
 ## 2. Features
+- **V3 polish:** Home groups flags by person, shows shift starts and "This cycle so far" next to the same days last cycle, and moves closing/paste/schedule notices to Housekeeping; attendance and profile days carry their reason as text (minutes, AL, S, C, U, A, half, B); Team has View and Columns menus; Review has one toolbar and plain-word items; Schedule opens on a click-to-edit two-week team grid (`GET /api/v2/schedule/days`) with the other tools in tabs; profile has two columns, a real calendar and a More menu; Settings has six tabs and old `#` links still open the right one; phone bar shows four screens plus More; data freshness is one pill with details. Shared pieces: `web/src/components/Popover.tsx`, `itemText` in `ruleNames.ts`, `dayMark` in `grid.ts`, `cycleSoFar` in `home.ts`, `agreedText` in `data.ts`.
 - **V3 small things:** "Since your last paste" line on Home; plain paste check in Settings; lateness split and optional ladder; Copy 1:1 summary; quick filters; remembered view (this browser); next 14 days by line on Queues; pattern switches; first name plus initial on screen. New tables: comfort_preferences, sync_changes.
 - **V3 WFM follow-up and closing:** Attendance → WFM follow-up (TL comments and 'Send to WFM'), states Waiting / Said updated, not changed / Answered differently / Refused / Done, Accept WFM's version / Ask again / Dismiss, copy email table and TL comment (templates in Settings); closing card for the first 7 days (setting); flag, coaching and quality cycle switches; missing-day warnings in the freshness line; optional `sources.attendance.paste.finishedTab` in local config. New tables: wfm_requests, wfm_seen, followup_preferences, finished_changes.
 - **V3 schedule:** /schedule editor (weekly or alternating A/B patterns, one-off shift/off/WFH, day-off swap, pasted block with preview); plan order owner change or pattern, attendance row's Scheduled Shift, dated tab, weekly template, with the source shown; 'Probably the wrong shift in WFM' with Fix the shift; notice 14 days before the schedule tab ends and after. New tables: schedule_patterns, schedule_changes, schedule_preferences.
@@ -209,6 +211,9 @@ _Last updated: 2026-12-25 for the V3 merge and Windows deployment._
 
 | 2026-11-28 | QA comes from the `QA_raw` tab of the Attendance paste sheet, filled by the owner's formula from both QA workbooks; the exact five-column mapping is owner-approved. Use the existing read-only Google sign-in and keep all identifiers in ignored local config. | The formula provides the owner's complete audit history without reading the original workbooks or other fields. | New login, API keys or reading the original QA workbooks |
 | 2026-11-28 | Replace QA as a full snapshot in one transaction, preserving duplicate audits; refuse failed reads, zero rows and a row-count drop greater than 50%. Unknown roster codes are skipped with a count warning; unchanged data is a successful `no change`. | Every read contains all cycles, and a failed or incomplete source must not erase prior evaluations. | Agent/date upserts or audit deduplication |
+| 2026-12-25 | A day whose missing minutes are no more than its late minutes is coloured Late, not Missing | The same minutes were counted as a worse problem; totals and flags are unchanged. | Keep Missing over Late on any missing minute |
+| 2026-12-25 | Keep every Settings form mounted and only hide the other tabs | Unsaved typing survives a tab change. | Load each tab on demand |
+| 2026-12-25 | Look at every screen on a private copy of live data (desktop, 390 px, dark) before calling UI work done | Synthetic data passed every check while the real screens were cluttered. Those pictures stay out of the repo. | Rely on tests and synthetic screenshots |
 
 ## 6. Known issues & tech debt
 - 2026-12-25: a network firewall can replace the certificate on `docs.google.com`, so public CSV sources (roster, schedule, queues) fail with "fetch failed" while Google API sources still work. It comes and goes: one agent-run Sync All failed this way and the next in-app one passed. Never disable certificate checks; retry, or use another network.
@@ -272,6 +277,9 @@ _Last updated: 2026-12-25 for the V3 merge and Windows deployment._
 - **Process notes from reviews:** keep one phase per PR and stop at checkpoints; never push to the fork; memory.md/CLAUDE.md belong in the repo.
 
 ## 9. Changelog (append-only, newest first)
+
+### 2026-12-25 - V3 polish
+- Reworked every screen after the owner's review of the live app. Fixed on the way: people whose WFM status suggests they left were tagged "Due" for coaching; the Home summary kept a shift deadline after the shift had started; follow-ups showed an unrelated attendance label from their due date; missed-call targets showed a long decimal; the Review search box was broken; yesterday's exceptions were cut off at 1280 px and on phones; the phone attendance grid opened on empty future days; finished WFM requests hid open ones; dark-theme main buttons and heat colours.
 
 ### 2026-12-25 - V3 merged and deployed
 - Merged #39-#44, reran the full gate on main, took a snapshot, deployed `45ab23e` and compared every table before and after. The first syncs auto-cleared 77 open D1/D2/D7 items that had no owner comment. No code changes.
