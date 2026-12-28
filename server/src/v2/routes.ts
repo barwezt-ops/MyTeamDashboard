@@ -46,7 +46,9 @@ import { peopleRoutes } from "./peopleRoutes.js";
 import { scheduleRoutes } from "./scheduleRoutes.js";
 import { wfmRoutes } from "./wfmRoutes.js";
 import { kpiRoutes } from "./kpiRoutes.js";
-import { agentKpi, kpiRisk } from "./kpi.js";
+import { agentKpi, kpiRisk, kpiTargetsView, ruleFor } from "./kpi.js";
+import { outboundWork } from "../db/outbound.js";
+import { forSide, sideCounts, sides } from "./sides.js";
 import { kpiPreferences } from "../db/kpi.js";
 import {
   comfortPreferences,
@@ -418,15 +420,23 @@ export function v2Routes(
     );
     return (code: string) => tags.get(code) ?? [];
   };
+  const homeQuery = z.strictObject({ side: z.enum(sides).default("inbound") });
   router.get(
     "/home",
-    endpoint({}, (_input, _req, res) => {
-      const data = current();
+    endpoint({ query: homeQuery }, ({ query: { side } }, _req, res) => {
+      const team = current();
+      const work = outboundWork(db, team.cycle.from);
+      const data = forSide(team, side, work.settings);
+      const { rules } = kpiPreferences(db);
       const { read, changes } = syncSummary(db);
       res.json({
         ...homeView(
           data,
-          dashboardData(db, config, today(), data.prior.from),
+          forSide(
+            dashboardData(db, config, today(), data.prior.from),
+            side,
+            work.settings,
+          ),
           new Intl.DateTimeFormat("en-GB", {
             timeZone: config.timezone,
             hour: "2-digit",
@@ -434,8 +444,15 @@ export function v2Routes(
             hourCycle: "h23",
           }).format(now()),
         ),
-        kpiRisk: kpiRisk(data, kpiPreferences(db).rules),
-        closing: closingCard(db, config, data),
+        // Missed calls are not part of the outbound work.
+        ...(side === "outbound" ? { calls: null } : {}),
+        side,
+        cycle: data.cycle.from,
+        sides: sideCounts(team, work.settings),
+        tasks: side === "outbound" ? work.settings.tasks : [],
+        kpiTargets: kpiTargetsView(data, rules, work),
+        kpiRisk: kpiRisk(data, rules, work),
+        closing: closingCard(db, config, team),
         sinceLast: changes ?? null,
         readLine: read ? readLine(read) : null,
       });
@@ -529,18 +546,20 @@ export function v2Routes(
       { params: z.strictObject({ code }), query: cycleQuery },
       ({ params, query }, _req, res) => {
         const { data, cycles } = forCycle(query.cycle);
+        const agent = data.agents.find((row) => row.code === params.code);
+        const { rules } = kpiPreferences(db);
         const view = profileView(
           data,
           params.code,
           discrepanciesOf(db, "d.code=?", [params.code]),
           comfortPreferences(db).ladder,
+          agent && ruleFor(rules, agent.account),
         );
-        if (!view) return notFound(res, "Agent in your team");
-        const agent = data.agents.find((row) => row.code === params.code)!;
+        if (!agent || !view) return notFound(res, "Agent in your team");
         res.json({
           ...view,
           cycles,
-          kpi: agentKpi(agent, kpiPreferences(db).rules),
+          kpi: agentKpi(agent, rules, outboundWork(db, data.cycle.from)),
         });
       },
     ),

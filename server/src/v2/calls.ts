@@ -1,4 +1,5 @@
 // View composition uses the same unrounded metrics as flags and coaching.
+import type { KpiRule } from "../db/kpi.js";
 import type { DashboardData, V2Agent } from "./data.js";
 import type { CallDay } from "./callSource.js";
 import type { Candidate } from "./flags.js";
@@ -23,6 +24,7 @@ import {
   callDuration,
   callPercent,
 } from "./callWording.js";
+import { phoneTargets, type KpiTarget } from "./kpi.js";
 import { shortDate, shortName } from "./templates.js";
 export function callCandidates(
   code: string,
@@ -86,10 +88,24 @@ export function callShiftSeconds(raw: string) {
     ? null
     : (end - start + 86400) % 86400;
 }
+/** One day of calls against the same targets as the cycle. */
+function dayKpi(targets: KpiTarget[]) {
+  const measured = targets.filter((target) => target.met !== null);
+  if (!measured.length) return null;
+  const missed = measured.filter((target) => !target.met);
+  return {
+    met: !missed.length,
+    text: missed.length
+      ? missed.map((target) => `${target.name} ${target.text}`).join(", ")
+      : "All met",
+  };
+}
+
 export function callsView(
   data: DashboardData,
   agent: V2Agent,
   period: CallPeriod = "this",
+  rule: KpiRule | null = null,
 ) {
   const settings: CallSettings = { ...defaultCallSettings, ...data.settings };
   const rows = callPeriodRows(
@@ -105,6 +121,9 @@ export function callsView(
     .sort((a, b) => b.date.localeCompare(a.date));
   const comparison = compareCalls(agent, data.agents, rows, settings),
     m = comparison.metrics;
+  const targets = phoneTargets(rule, m);
+  const missedKpi = (metric: string) =>
+    targets.some((target) => target.metric === metric && target.met === false);
   const selectedDates = new Set(days.map((r) => r.date));
   const shift = median(
     agent.calendar
@@ -138,7 +157,15 @@ export function callsView(
     early: comparison.enough
       ? null
       : earlyCallLine(m.days, m.answered, settings),
-    lines: callLines(comparison, settings, shift),
+    // "On track" by the coaching flags must not contradict a missed KPI.
+    lines: callLines(comparison, settings, shift).map((line) =>
+      line.verdict === "On track" &&
+      missedKpi(line.metric === "Missed calls" ? "miss" : "aht")
+        ? { ...line, verdict: null, text: `${line.metric}: ${line.body}` }
+        : line,
+    ),
+    /** Null when the account has no KPI rules at all. */
+    targets: rule ? targets : null,
     notes: [
       comparison.fallback ? callFallbackNote(comparison.department) : null,
       Object.values(settings.callTargets).some((v) => v === null)
@@ -155,6 +182,7 @@ export function callsView(
         r.ring_offers ? r.missed_calls / r.ring_offers : null,
       ),
       aht: callClock(r.total_calls ? r.handle_sec / r.total_calls : null),
+      kpi: dayKpi(phoneTargets(rule, callMetrics([r]))),
       break: callDuration(r.break_sec),
       logon: callDuration(r.logon_sec),
       flag: r.flag === "DATAERR" ? "Phone data looks wrong this day" : r.flag,

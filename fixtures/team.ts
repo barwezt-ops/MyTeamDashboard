@@ -433,3 +433,11 @@ export function teamConfig() {
   };
   return config;
 }
+
+/** Moves the last four people to an outbound account. */
+export const seedOutbound = (db: Db) =>
+  db
+    .prepare(
+      "UPDATE agents SET account='Demo Outbound', account2='Outbound/Demo Clinic' WHERE code>='99113' AND code<='99116'",
+    )
+    .run();
