@@ -12,6 +12,8 @@ import { BulkActions } from "../v2/Review";
 import { useState } from "react";
 import type { Changes } from "../../../server/src/db/comfort";
 import { SinceLastPaste } from "../v2/Comfort";
+import { RosterHold } from "../v2/RosterHold";
+import { KpiRiskCard, type KpiRisk } from "../v2/KpiStanding";
 import { Link, useNavigate } from "react-router-dom";
 import { Star } from "lucide-react";
 import type { HomeView } from "../../../server/src/v2/home";
@@ -713,6 +715,7 @@ export function Home() {
   const result = useView<
     HomeView & {
       closing: Closing;
+      kpiRisk: KpiRisk;
       sinceLast: Changes | null;
       readLine: string | null;
     }
@@ -737,12 +740,14 @@ export function Home() {
     );
   return (
     <>
+      <RosterHold />
       <Urgent view={view} />
       <FirstRow view={view} />
       <SoFar view={view} />
       <div className="home-split">
         <div className="stack">
           <NeedsYou view={view} />
+          <KpiRiskCard people={view.kpiRisk} />
           <Exceptions view={view} />
         </div>
         <div className="home-stack">

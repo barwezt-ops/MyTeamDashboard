@@ -16,6 +16,7 @@ import {
   pausesOf,
 } from "../db/people.js";
 import { agentsOf } from "../db/repo.js";
+import { approveRoster, rosterHoldView } from "../db/rosterHold.js";
 import { refreshAttendanceRules } from "../rules/index.js";
 import { cycleInfo } from "./cycle.js";
 import { readSettings } from "./settings.js";
@@ -45,6 +46,24 @@ export function peopleRoutes(db: Db, config: Config, today: () => string) {
       return { batch };
     })();
 
+  /** Who vanished from the roster tab, while that update waits for an answer. */
+  router.get(
+    "/roster-hold",
+    endpoint({}, (_input, _req, res) => res.json(rosterHoldView(db))),
+  );
+  router.post(
+    "/roster-hold/approve",
+    endpoint(
+      { body: z.strictObject({ codes: z.array(code).min(1).max(1000) }) },
+      ({ body }, _req, res) => {
+        if (!approveRoster(db, body.codes))
+          return void res
+            .status(409)
+            .json({ error: "The roster changed. Refresh and look again." });
+        res.sendStatus(204);
+      },
+    ),
+  );
   router.get(
     "/departures",
     endpoint({}, (_input, _req, res) =>

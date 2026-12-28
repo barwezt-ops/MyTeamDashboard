@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { kpiSchema, saveKpi } from "./db/kpi.js";
 import { inspectHeaders } from "./v2/sources.js";
 import { fetchCsv } from "./fetch/fetchCsv.js";
 import { exportUrl, parseLink } from "./fetch/urls.js";
@@ -227,6 +229,18 @@ try {
       ) {
         if (!(await sync.start(job))) process.exitCode = 1;
       }
+    } finally {
+      db.close();
+    }
+  } else if (process.argv[2] === "kpi-rules") {
+    // Loads the owner's private rules file. It never belongs in the repo.
+    const path = process.argv[3];
+    if (!path) throw new Error("Pass a JSON file with your KPI rules");
+    const value = kpiSchema.parse(JSON.parse(readFileSync(path, "utf8")));
+    const db = openDb(readDataDir());
+    try {
+      const { rules } = saveKpi(db, value);
+      console.log(`Saved ${rules.length} sets of KPI rules.`);
     } finally {
       db.close();
     }

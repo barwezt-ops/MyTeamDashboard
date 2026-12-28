@@ -38,7 +38,18 @@ export function Discrepancies({
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
-  const filters = { scope, from, to, rule, state, q };
+  const [older, setOlder] = useState(false);
+  const current = !older && !from && !to;
+  const filters = {
+    scope,
+    from,
+    to,
+    rule,
+    state,
+    q,
+    current: current ? "1" : undefined,
+  };
+  const hidden = useView<{ older: number }>("/v2/counts").data?.older ?? 0;
   const result = useView<DiscrepancyRow[]>("/discrepancies" + query(filters));
   const cycles =
     useView<{ cycles: { from: string; to: string }[] }>("/v2/cycle-flags").data
@@ -176,14 +187,17 @@ export function Discrepancies({
             <span>Cycle</span>
             <select
               value={
-                cycles.find((c) => c.from === from && c.to === to)?.from ?? ""
+                cycles.find((c) => c.from === from && c.to === to)?.from ??
+                (current ? "current" : "")
               }
               onChange={(event) => {
                 const cycle = cycles.find((c) => c.from === event.target.value);
                 setFrom(cycle?.from ?? "");
                 setTo(cycle?.to ?? "");
+                setOlder(event.target.value === "");
               }}
             >
+              <option value="current">Not closed yet</option>
               <option value="">
                 {from || to ? "Chosen dates" : "All cycles"}
               </option>
@@ -252,6 +266,19 @@ export function Discrepancies({
               `${visible.length} ${visible.length === 1 ? "item" : "items"}`}
           </span>
         </div>
+        {current && state === "open" && hidden > 0 && (
+          <p className="panel-body quiet older-items">
+            {hidden} older {hidden === 1 ? "item is" : "items are"} left out:
+            closed cycles and people who left.{" "}
+            <button
+              type="button"
+              className="link-button"
+              onClick={() => setOlder(true)}
+            >
+              Show {hidden === 1 ? "it" : "them"}
+            </button>
+          </p>
+        )}
         {result.error && (
           <ErrorNotice retry={result.reload}>{result.error}</ErrorNotice>
         )}

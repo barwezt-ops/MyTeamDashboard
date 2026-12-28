@@ -38,6 +38,7 @@ export function callMetrics(rows: CallDay[]) {
       | "handle_sec"
       | "ring_sec"
       | "wrap_sec"
+      | "acw_sec"
       | "break_sec"
       | "logon_sec"
       | "outbound"
@@ -63,6 +64,7 @@ export function callMetrics(rows: CallDay[]) {
     aht: divide(sum("handle_sec"), answered),
     asa: divide(sum("ring_sec"), answered),
     wrap: divide(sum("wrap_sec"), answered),
+    acw: divide(sum("acw_sec"), answered),
     breakPerDay: divide(sum("break_sec", valid), days),
     logonPerDay: divide(sum("logon_sec", valid), days),
     outbound: sum("outbound"),

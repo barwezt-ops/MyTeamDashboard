@@ -7,7 +7,9 @@ import { overridesOf, type DayOverride } from "../db/overrides.js";
 import { agentsOf, attendanceOf, discrepanciesOf } from "../db/repo.js";
 import { statusLabels } from "../db/statusLabels.js";
 import { commentLabels } from "../parse/commentStatus.js";
-import { datesBetween } from "./cycle.js";
+import { datesBetween, daysApart, recentCycles } from "./cycle.js";
+import { followupPreferences } from "../db/followup.js";
+import { readSettings } from "./settings.js";
 import { wfmFacts } from "./wfmFacts.js";
 import { dashboardData } from "./data.js";
 import { shortName } from "./templates.js";
@@ -470,6 +472,27 @@ export function openItems(db: Db, today: string) {
     [],
     today,
   ).filter((row) => !row.explanation);
+}
+
+/**
+ * What still belongs on the owner's list: this cycle, the last one until it is
+ * closed, and only people who are still on the team. Nothing is deleted; the
+ * rest stays under "All cycles".
+ */
+export function stillCurrent(db: Db, config: Config, today: string) {
+  const { cycleStartDay } = readSettings(db, config.coachingCycleStartDay);
+  const [cycle, prior] = recentCycles(today, cycleStartDay, 2);
+  const { closingDays, closedCycle } = followupPreferences(db);
+  const closing =
+    daysApart(cycle.from, today) < closingDays && closedCycle !== cycle.from;
+  const from = closing ? prior.from : cycle.from;
+  const active = new Set(
+    agentsOf(db, today)
+      .filter((agent) => agent.active)
+      .map((agent) => agent.code),
+  );
+  return (row: { code: string; date: string; members?: unknown }) =>
+    !!row.members || (row.date >= from && active.has(row.code));
 }
 
 /** Everything open from before a date, hidden in one undoable step. */

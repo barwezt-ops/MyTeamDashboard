@@ -45,6 +45,9 @@ import { actionRoutes } from "./actionRoutes.js";
 import { peopleRoutes } from "./peopleRoutes.js";
 import { scheduleRoutes } from "./scheduleRoutes.js";
 import { wfmRoutes } from "./wfmRoutes.js";
+import { kpiRoutes } from "./kpiRoutes.js";
+import { agentKpi, kpiRisk } from "./kpi.js";
+import { kpiPreferences } from "../db/kpi.js";
 import {
   comfortPreferences,
   comfortSchema,
@@ -55,7 +58,7 @@ import { quickTags, readLine } from "./comfort.js";
 import { wfmRequests } from "./wfm.js";
 import { newHireBadge } from "./profile.js";
 import { closingCard } from "./closing.js";
-import { openItems, unreadComments } from "./actions.js";
+import { openItems, stillCurrent, unreadComments } from "./actions.js";
 import { reportDay } from "./home.js";
 import { shortName, planSources } from "./templates.js";
 import { boardView } from "./board.js";
@@ -81,6 +84,7 @@ export function v2Routes(
   router.use(peopleRoutes(db, config, today));
   router.use(scheduleRoutes(db, config, today));
   router.use(wfmRoutes(db, config, today));
+  router.use(kpiRoutes(db, config, today));
   const own = (agent: string) =>
     !!db
       .prepare("SELECT 1 FROM agents WHERE code=? AND owner_group='mine'")
@@ -430,6 +434,7 @@ export function v2Routes(
             hourCycle: "h23",
           }).format(now()),
         ),
+        kpiRisk: kpiRisk(data, kpiPreferences(db).rules),
         closing: closingCard(db, config, data),
         sinceLast: changes ?? null,
         readLine: read ? readLine(read) : null,
@@ -454,13 +459,15 @@ export function v2Routes(
   );
   router.get(
     "/counts",
-    endpoint({}, (_input, _req, res) =>
+    endpoint({}, (_input, _req, res) => {
+      const open = openItems(db, today());
+      const listed = open.filter(stillCurrent(db, config, today())).length;
       res.json({
         ...counts(current()),
-        review:
-          openItems(db, today()).length + unreadComments(db, config).length,
-      }),
-    ),
+        review: listed + unreadComments(db, config).length,
+        older: open.length - listed,
+      });
+    }),
   );
   const cycleQuery = z.strictObject({ cycle: day.optional() });
   /** Data for a chosen cycle, with the list for the cycle switcher. */
@@ -529,7 +536,12 @@ export function v2Routes(
           comfortPreferences(db).ladder,
         );
         if (!view) return notFound(res, "Agent in your team");
-        res.json({ ...view, cycles });
+        const agent = data.agents.find((row) => row.code === params.code)!;
+        res.json({
+          ...view,
+          cycles,
+          kpi: agentKpi(agent, kpiPreferences(db).rules),
+        });
       },
     ),
   );

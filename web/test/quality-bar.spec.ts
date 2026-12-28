@@ -16,8 +16,12 @@ const screens = [
   "/coaching?view=fairness",
   "/quality",
   "/queues",
+  "/kpi",
+  "/kpi?view=payroll",
+  "/kpi?view=mpr",
   "/reports",
   "/settings",
+  "/settings?tab=rules",
 ];
 
 const settled = async (page: Page) => {

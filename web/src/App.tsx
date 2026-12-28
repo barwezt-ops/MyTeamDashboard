@@ -24,6 +24,7 @@ import { Quality } from "./views/Quality";
 import { Queues } from "./views/Queues";
 import { Schedule } from "./views/Schedule";
 import { Reports } from "./views/Reports";
+import { Kpi } from "./views/Kpi";
 import { Modal, Toast } from "./components/design";
 import { SharedContext, type PageHead } from "./v2/context";
 import type { Scope, SyncStatus } from "../../server/src/api/dto";
@@ -263,6 +264,7 @@ function Dashboard({
               <Route path="/quality" element={<Quality />} />
               <Route path="/queues" element={<Queues />} />
               <Route path="/schedule" element={<Schedule />} />
+              <Route path="/kpi" element={<Kpi />} />
               <Route path="/reports" element={<Reports />} />
               <Route
                 path="/settings"

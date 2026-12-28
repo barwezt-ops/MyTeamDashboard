@@ -30,6 +30,8 @@ test("large synthetic roster supports searching and tab navigation", async ({
   await nav.getByRole("link", { name: "Attendance", exact: true }).click();
   await page.getByRole("link", { name: "Review discrepancies →" }).click();
   const queue = page.getByRole("table", { name: "Discrepancies" });
+  await expect(page.getByLabel("Cycle")).toHaveValue("current");
+  await page.getByRole("button", { name: "Show them" }).click();
   await expect(queue.locator("tbody tr")).toHaveCount(400);
   await page.getByRole("textbox", { name: "Search agents" }).fill("FAKE-199");
   await expect(queue.locator("tbody tr")).toHaveCount(2);

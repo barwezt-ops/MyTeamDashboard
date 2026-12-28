@@ -5,6 +5,7 @@ import {
   CalendarClock,
   CalendarDays,
   CheckCircle2,
+  Banknote,
   ChevronDown,
   ClipboardList,
   Home,
@@ -34,6 +35,7 @@ export const navigation = [
   { to: "/quality", label: "Quality", Icon: Star },
   { to: "/queues", label: "Queues", Icon: ListFilter },
   { to: "/schedule", label: "Schedule", Icon: CalendarClock },
+  { to: "/kpi", label: "KPI & payroll", Icon: Banknote },
   { to: "/reports", label: "Reports", Icon: ClipboardList },
   { to: "/settings", label: "Settings", Icon: Settings },
 ];
