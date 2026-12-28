@@ -228,7 +228,7 @@ _Last updated: 2026-12-28 for the KPI and payroll deployment._
 
 ## 6. Known issues & tech debt
 - 2026-12-28: when the firewall also blocks npm, `update.cmd` works with `npm_config_offline=true` as long as the packages are already in the npm cache (no lockfile change). The updater start race happened again on a restart; it rolled back to the same version. The TEAM tab is kept by hand and lists only the owner's team, so people who move away look missing and need the one-click confirmation. The schedule and queue tabs still use the public link and fail while it is blocked.
-- 2026-12-25: hold time is not in the phone source, so a hold target shows "no data". Half-day leave counts as half a day in the KPI leave count; the owner has not confirmed that. Phone targets for one account and the roster name of another are unconfirmed.
+- 2026-12-25: hold time is not in the phone source, so a hold target shows "no data". Half-day leave counts as half a day in the KPI leave count; the owner has not confirmed that. Answered 2026-12-28: one account has no phone targets, and the roster name of another is confirmed.
 - 2026-12-25: the Windows updater can roll back with "Timed out waiting for dashboard health" when Task Scheduler still counts the old instance as running and refuses the new start (event 322 in the TaskScheduler log). The new build is never launched, data is untouched and running `update.cmd` again works. A fix would wait for the task to finish before starting it.
 - 2026-12-25: a network firewall can replace the certificate on `docs.google.com`, so public CSV sources (roster, schedule, queues) fail with "fetch failed" while Google API sources still work. It comes and goes: one agent-run Sync All failed this way and the next in-app one passed. Never disable certificate checks; retry, or use another network.
 - V3 Part 1: D7 cannot know leave continues unless today already has a row (planned leave is Part 2). 'Not in my attendance sheet' sits only on the Discrepancies item. The browser run rewrites the 12 `docs/design/calls-*` captures; they were left uncommitted. The stray repo copies in `C:\dev\null` were removed on 2026-12-25 with the owner's approval, after checking every file matched a committed version.
@@ -291,6 +291,9 @@ _Last updated: 2026-12-28 for the KPI and payroll deployment._
 - **Process notes from reviews:** keep one phase per PR and stop at checkpoints; never push to the fork; memory.md/CLAUDE.md belong in the repo.
 
 ## 9. Changelog (append-only, newest first)
+
+### 2026-12-28 - Handover notes
+- At the owner's request, saved private handover notes in the local database for six incoming agents, after a snapshot (`dashboard.pre-handover-notes.db`). They are stored by code and appear once the TEAM tab lists each person. Follow-up dates are text only and create no reminders. No code changes.
 
 ### 2026-12-28 - KPI and payroll release deployed
 - Merged #48, deployed it, loaded the owner's KPI rules and moved the roster source to the Google sign-in. No code changes.
