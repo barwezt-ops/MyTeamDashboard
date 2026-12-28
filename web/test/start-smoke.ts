@@ -17,6 +17,7 @@ import {
   seedTeam,
   teamConfig,
   TEAM_NOW,
+  seedOutbound,
 } from "../../fixtures/team.js";
 import { refreshAttendanceRules } from "../../server/dist.test/rules/index.js";
 import { createApp } from "../../server/dist.test/index.js";
@@ -161,6 +162,11 @@ createServer((request, response) => {
   if (request.method === "POST" && request.url?.startsWith("/calls-fixture")) {
     resetTeam(callsDb);
     seedCalls(callsDb, !request.url.includes("no-targets"));
+  }
+  if (request.method === "POST" && request.url === "/outbound-fixture") {
+    resetTeam(callsDb);
+    seedCalls(callsDb);
+    seedOutbound(callsDb);
   }
   if (request.method === "POST" && request.url === "/reset") resetTeam(teamDb);
   if (request.method === "POST" && request.url === "/corrections-fixture") {

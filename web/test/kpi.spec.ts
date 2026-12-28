@@ -1,5 +1,6 @@
 import { expect, test } from "@playwright/test";
-import { demoRule } from "../../fixtures/kpi";
+import { demoOutbound, demoOutboundRule, demoRule } from "../../fixtures/kpi";
+import { expectAccessible } from "./accessibility";
 import { openTeam, reviewScreen } from "./team";
 
 test.use({ baseURL: "http://127.0.0.1:3212", timezoneId: "Africa/Cairo" });
@@ -59,11 +60,94 @@ test.describe("with phone data", () => {
     await reviewScreen(page, info, "v3-kpi-home");
     await page.goto("/agent/99101");
     await expect(
-      page.getByRole("heading", { name: "KPI standing" }),
+      page.getByRole("heading", { name: "KPI dashboard" }),
     ).toBeVisible();
+    const tiles = page.getByRole("list", { name: /^KPI results/ });
+    await expect(
+      tiles.getByRole("listitem").filter({ hasText: "AHT" }),
+    ).toContainText("Missed");
+    // The same target decides the calls panel and each day in it.
+    const calls = page.getByRole("list", { name: "Calls against the KPI" });
+    await expect(
+      calls.getByRole("listitem").filter({ hasText: "AHT" }),
+    ).toContainText("Missed");
+    await page.getByText("Daily log").click();
+    await expect(
+      page.getByRole("table", { name: "Daily call log" }),
+    ).toContainText("Missed: AHT");
     await reviewScreen(page, info, "v3-kpi-profile");
     await page.goto("/settings?tab=rules");
     await reviewScreen(page, info, "v3-kpi-rules");
+    clean();
+  });
+
+  test("Home switches between inbound and outbound", async ({ page }, info) => {
+    test.setTimeout(240_000);
+    const clean = await openTeam(page, "/", "/calls-fixture");
+    const sides = page.getByRole("group", { name: "Team side" });
+    await sides.getByRole("button", { name: /^Outbound/ }).click();
+    await expect(
+      page.getByText(/Nobody on your roster has an outbound account/),
+    ).toBeVisible();
+    await expectAccessible(page);
+
+    expect(
+      (
+        await page.request.post("http://127.0.0.1:3219/outbound-fixture")
+      ).status(),
+    ).toBe(204);
+    await page.request.put("/api/v2/kpi-rules", {
+      data: { rules: [demoRule, demoOutboundRule] },
+    });
+    // The side is remembered.
+    await page.goto("/settings?tab=rules");
+    await page
+      .getByLabel("Daily tasks, one on each line")
+      .fill(demoOutbound.tasks.join("\n"));
+    await page.getByLabel("EOD average, share of KPI %").fill("40");
+    await page.getByLabel("Tracker accuracy, at least %").fill("95");
+    await page.getByRole("button", { name: "Save outbound settings" }).click();
+    await expect(page.getByText("Outbound settings saved.")).toBeVisible();
+    await page.goto("/");
+    await expect(
+      sides.getByRole("button", { name: /^Outbound · 4/ }),
+    ).toHaveAttribute("aria-pressed", "true");
+    await expect(page.getByText("Demo voicemails")).toBeVisible();
+
+    await page.getByRole("button", { name: "Enter outbound numbers" }).click();
+    const dialog = page.getByRole("dialog", { name: "Outbound numbers" });
+    const people = dialog.getByRole("group");
+    await expect(people).toHaveCount(4);
+    await people.nth(0).getByLabel("EOD average").fill("50");
+    await people.nth(0).getByLabel("Tracker accuracy %").fill("97");
+    await people.nth(1).getByLabel("EOD average").fill("30");
+    await dialog.getByRole("button", { name: "Use 40" }).click();
+    await expectAccessible(page);
+    await dialog.getByRole("button", { name: "Save numbers" }).click();
+    await expect(page.getByText("Outbound numbers saved.")).toBeVisible();
+    const targets = page.locator(".kpi-targets");
+    const eod = targets
+      .getByRole("listitem")
+      .filter({ hasText: "EOD average" });
+    await expect(eod).toContainText("1 of 2 met");
+    await expect(eod).toContainText("Target team average 40");
+    await reviewScreen(page, info, "v3-home-outbound");
+
+    await eod.getByRole("link").click();
+    await expect(
+      page
+        .getByRole("list", { name: /^KPI results/ })
+        .getByRole("listitem")
+        .filter({ hasText: "EOD average" }),
+    ).toContainText("Missed");
+    await reviewScreen(page, info, "v3-kpi-profile-outbound");
+    await page.goto("/");
+    await sides.getByRole("button", { name: /^Inbound · 12/ }).click();
+    await expect(page.getByText("Demo voicemails")).toHaveCount(0);
+    await expect(
+      targets.getByRole("listitem").filter({ hasText: "Missed calls" }),
+    ).toContainText("together");
+    await reviewScreen(page, info, "v3-home-inbound");
     clean();
   });
 });

@@ -10,6 +10,7 @@ import { CardCell, DataTable, Empty, Section } from "../components/ui";
 import { useHead, useView } from "../v2/context";
 import { copy, downloadCsv, tableHtml, tableText } from "../v2/copy";
 import { Level } from "../v2/KpiStanding";
+import { OutboundNumbersButton } from "../v2/OutboundNumbers";
 import { MprDialog } from "../v2/MprDialog";
 import { CycleSelect, LoadError, Person, Skeleton, useCopy } from "../v2/parts";
 
@@ -40,10 +41,13 @@ function Standing({ view }: { view: Cycled & ReturnType<typeof kpiView> }) {
     <Section
       title="KPI standing"
       action={
-        <span className="panel-note">
-          {view.phoneThrough
-            ? `Phone data to ${shortDate(view.phoneThrough)}`
-            : "No phone data for this cycle"}
+        <span className="kpi-dashboard-head">
+          <span className="panel-note">
+            {view.phoneThrough
+              ? `Phone data to ${shortDate(view.phoneThrough)}`
+              : "No phone data for this cycle"}
+          </span>
+          {view.outbound && <OutboundNumbersButton cycle={view.cycle} />}
         </span>
       }
     >
@@ -76,7 +80,7 @@ function Standing({ view }: { view: Cycled & ReturnType<typeof kpiView> }) {
             <th>Agent</th>
             <th>Standing</th>
             <th>Quality</th>
-            <th>Phone</th>
+            <th>Performance</th>
             <th>Lateness</th>
             <th>Breaks</th>
             <th>Leave</th>
@@ -106,7 +110,7 @@ function Standing({ view }: { view: Cycled & ReturnType<typeof kpiView> }) {
                     label={
                       {
                         quality: "Quality",
-                        phone: "Phone",
+                        phone: "Performance",
                         lateness: "Lateness",
                         breaks: "Breaks",
                         leave: "Leave",

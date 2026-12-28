@@ -4,6 +4,7 @@ import type { ProfileView } from "../../../server/src/v2/profile";
 import type { CallPeriod } from "../../../server/src/v2/callMetrics";
 import { fullDate } from "../../../server/src/v2/templates";
 import { Section, DataTable, Empty } from "../components/ui";
+import { ResultTag, resultOf } from "./KpiDashboard";
 const tones = { "Needs coaching": "bad", Watch: "warn", "On track": "good" };
 export function Calls({ calls }: { calls: ProfileView["calls"] }) {
   const section = useRef<HTMLDivElement>(null),
@@ -45,6 +46,20 @@ export function Calls({ calls }: { calls: ProfileView["calls"] }) {
         ) : (
           <div className="panel-body call-insights">
             <p className="department-label">{view.header}</p>
+            {!!view.targets?.length && (
+              <ul className="call-targets" aria-label="Calls against the KPI">
+                {view.targets.map((target) => (
+                  <li key={target.metric}>
+                    <span>{target.name}</span> <strong>{target.text}</strong>
+                    <small>Target {target.goal}</small>
+                    <ResultTag result={resultOf(target)} />
+                  </li>
+                ))}
+              </ul>
+            )}
+            {view.targets?.length === 0 && (
+              <p className="quiet">This account has no phone targets.</p>
+            )}
             {view.early && <p>{view.early}</p>}
             <ul className="facts">
               {view.lines.map((line) => (
@@ -97,6 +112,7 @@ export function Calls({ calls }: { calls: ProfileView["calls"] }) {
                   <tr>
                     {[
                       "Date",
+                      ...(view.targets?.length ? ["KPI that day"] : []),
                       "Answered",
                       "Missed",
                       "Miss %",
@@ -113,6 +129,21 @@ export function Calls({ calls }: { calls: ProfileView["calls"] }) {
                   {view.days.map((r) => (
                     <tr key={r.date}>
                       <td className="nowrap">{fullDate(r.date)}</td>
+                      {!!view.targets?.length && (
+                        <td className="day-kpi">
+                          {r.kpi ? (
+                            <span
+                              className={
+                                "call-verdict " + (r.kpi.met ? "good" : "bad")
+                              }
+                            >
+                              {r.kpi.met ? r.kpi.text : "Missed: " + r.kpi.text}
+                            </span>
+                          ) : (
+                            "—"
+                          )}
+                        </td>
+                      )}
                       <td>{r.answered}</td>
                       <td>{r.missed}</td>
                       <td>{r.missRate}</td>
