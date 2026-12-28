@@ -1,5 +1,6 @@
 // The schedule editor. Everything here is the owner's own plan on this PC; no
 // sheet is written to.
+import { rosterLine } from "../parse/master.js";
 import { Router } from "express";
 import { z } from "zod";
 import { code, day, endpoint } from "../api/request.js";
@@ -120,7 +121,7 @@ export function scheduleRoutes(db: Db, config: Config, today: () => string) {
           return {
             code: agent.code,
             name: shortName(agent),
-            line: lines.at(-1)?.line || noLine,
+            line: rosterLine(config, agent) || lines.at(-1)?.line || noLine,
             days: dates.map((date) => {
               const row = plannedDay(agent.code, date, own, lines, config);
               return {

@@ -45,6 +45,21 @@ const master = source.extend({
   expectHeaders: z
     .partialRecord(rosterColumns.keyof(), z.string().trim().min(1))
     .optional(),
+  /** A column that says who has left, for a sheet that keeps leavers listed. */
+  status: z
+    .strictObject({
+      column: rosterColumn,
+      header: z.string().trim().min(1),
+      left: z.array(z.string().trim().min(1)).min(1),
+    })
+    .optional(),
+  /**
+   * The line for each Account 2 or Account in this sheet. When it is set, the
+   * line comes from here and the queue tab only supplies the weekly shifts.
+   */
+  lines: z
+    .record(z.string().trim().min(1), z.string().trim().min(1))
+    .optional(),
 });
 const schedule = source.extend({
   mode: z.literal("export"),

@@ -1,4 +1,4 @@
-/** TEAM Account 2 is the sole department source. */
+/** The roster's Account 2 is the sole department source. */
 export function departmentsOf(account2: string | null): string[] {
   const text = account2?.trim() ?? "";
   const parts = text.includes("(")
@@ -7,7 +7,7 @@ export function departmentsOf(account2: string | null): string[] {
   return parts
     .split("/")
     .map((part) => part.trim().replace(/\s+/g, " "))
-    .filter((part) => part && part.toLowerCase() !== "inbound");
+    .filter((part) => part && !/^(in|out)bound$/i.test(part));
 }
 export const departmentLabel = (account2: string | null) =>
   departmentsOf(account2).join(" / ") || "No department";

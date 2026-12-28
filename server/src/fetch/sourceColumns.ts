@@ -6,7 +6,10 @@ import { SourceAccessError } from "./fetchCsv.js";
 export function sourceMapping(config: Config, source: SourceKey) {
   const { master, schedule, attendance } = config.sources;
   if (source === "master")
-    return { fields: master.columns, headerRows: master.headerRows };
+    return {
+      fields: { ...master.columns, status: master.status?.column },
+      headerRows: master.headerRows,
+    };
   if (source === "schedule")
     return {
       fields: { ...schedule.columns, firstDate: schedule.anchor.column },
