@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { kpiSchema, saveKpi } from "./db/kpi.js";
+import { outboundSchema, saveOutbound } from "./db/outbound.js";
 import { inspectHeaders } from "./v2/sources.js";
 import { fetchCsv } from "./fetch/fetchCsv.js";
 import { exportUrl, parseLink } from "./fetch/urls.js";
@@ -236,11 +237,16 @@ try {
     // Loads the owner's private rules file. It never belongs in the repo.
     const path = process.argv[3];
     if (!path) throw new Error("Pass a JSON file with your KPI rules");
-    const value = kpiSchema.parse(JSON.parse(readFileSync(path, "utf8")));
+    const { outbound, ...rest } = JSON.parse(readFileSync(path, "utf8"));
+    const value = kpiSchema.parse(rest);
+    const work = outbound && outboundSchema.parse(outbound);
     const db = openDb(readDataDir());
     try {
       const { rules } = saveKpi(db, value);
-      console.log(`Saved ${rules.length} sets of KPI rules.`);
+      if (work) saveOutbound(db, work);
+      console.log(
+        `Saved ${rules.length} sets of KPI rules${work ? " and the outbound settings" : ""}.`,
+      );
     } finally {
       db.close();
     }

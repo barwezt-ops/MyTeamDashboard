@@ -25,6 +25,7 @@ import type { Db } from "../db/db.js";
 import { mtdForCycle } from "../sync/attendancePaste.js";
 import type { Config } from "../config.js";
 import { agentsOf, attendanceOf, notesOf, scheduleOf } from "../db/repo.js";
+import { rosterLine } from "../parse/master.js";
 import { plusDays } from "../parse/normalize.js";
 import {
   cycleInfo,
@@ -154,9 +155,13 @@ export function dashboardData(
   const all = <T>(sql: string, ...values: string[]) =>
     db.prepare(sql).all(...values) as T[];
 
+  const lineNow = new Map(
+    mine.map((agent) => [agent.code, rosterLine(config, agent)]),
+  );
+  // A line from the roster replaces the queue tab's, so the two never disagree.
   const history = team(
     all<LineHistory>("SELECT * FROM line_history ORDER BY id"),
-  );
+  ).map((row) => ({ ...row, line: lineNow.get(row.code) ?? row.line }));
   const historyOf = groupByCode(history);
   const scheduleFor = groupByCode(
     scheduleOf(db, { from: first, to: plusDays(today, 31) }),
@@ -631,6 +636,7 @@ export function dashboardData(
       exempt,
       handAdded: hand.get(code)?.merged === 0,
       line:
+        lineNow.get(code) ??
         lines.filter((row) => row.changed_on <= today).at(-1)?.line ??
         (hand.get(code)?.line || null),
       lineTemplate: lines.at(-1)

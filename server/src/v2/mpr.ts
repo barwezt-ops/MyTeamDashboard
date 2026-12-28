@@ -1,5 +1,6 @@
 // The monthly performance review: one email per agent about a cycle.
 import type { KpiRule, MprRecord } from "../db/kpi.js";
+import type { OutboundWork } from "../db/outbound.js";
 import { coachingDate } from "./coachingTemplate.js";
 import type { DashboardData, V2Agent } from "./data.js";
 import {
@@ -31,10 +32,14 @@ const across = (minutes: number, count: number) =>
 const share = (value: number) => `${Math.round(value * 10) / 10}%`;
 
 /** A first draft from the recorded facts. The owner edits it. */
-export function draftPoints(agent: V2Agent, rules: KpiRule[]) {
+export function draftPoints(
+  agent: V2Agent,
+  rules: KpiRule[],
+  work: OutboundWork | null = null,
+) {
   const { counts } = agent;
   const rule = ruleFor(rules, agent.account);
-  const kpi = agentKpi(agent, rules);
+  const kpi = agentKpi(agent, rules, work);
   const quality = rule && qualityStanding(rule, agent.qaAverage);
   const leave = leaveTotals(recordedDaysOf(agent), rule?.ignoreLeave);
   const lines = [
@@ -59,7 +64,7 @@ export function draftPoints(agent: V2Agent, rules: KpiRule[]) {
         ]
       : []),
     ...(kpi?.targets ?? [])
-      .filter((target) => target.met === false)
+      .filter((target) => target.scored && target.met === false)
       .map(
         (target) =>
           `${target.name}: ${target.text} against a target of ${target.goal}.`,
@@ -76,11 +81,17 @@ export function draftPoints(agent: V2Agent, rules: KpiRule[]) {
 }
 
 /** Shares that follow from the recorded facts. The rest is for the owner. */
-function draftShares(agent: V2Agent, rules: KpiRule[]) {
+function draftShares(
+  agent: V2Agent,
+  rules: KpiRule[],
+  work: OutboundWork | null,
+) {
   const rule = ruleFor(rules, agent.account);
-  const kpi = agentKpi(agent, rules);
+  const kpi = agentKpi(agent, rules, work);
   const quality = rule && qualityStanding(rule, agent.qaAverage);
-  const weighted = kpi?.targets.filter((target) => target.weight !== null);
+  const weighted = kpi?.targets.filter(
+    (target) => target.scored && target.weight !== null,
+  );
   const full = (weighted ?? []).reduce((sum, row) => sum + row.weight!, 0);
   return {
     quality:
@@ -121,11 +132,12 @@ export function mprDraft(
   rules: KpiRule[],
   records: Map<string, MprRecord>,
   reviewer: string,
+  work: OutboundWork | null = null,
 ) {
   const agent = data.agents.find((row) => row.code === code);
   if (!agent) return null;
   const { counts } = agent;
-  const kpi = agentKpi(agent, rules);
+  const kpi = agentKpi(agent, rules, work);
   const saved = records.get(code + "|" + data.cycle.from) ?? null;
   return {
     code,
@@ -145,16 +157,16 @@ export function mprDraft(
     standing: kpi
       ? [
           `QA ${kpi.facts.quality.value}${kpi.facts.quality.hint ? ` (${kpi.facts.quality.hint})` : ""}`,
-          ...kpi.targets.map(
-            (row) => `${row.name} ${row.text}, target ${row.goal}`,
-          ),
+          ...kpi.targets
+            .filter((row) => row.scored)
+            .map((row) => `${row.name} ${row.text}, target ${row.goal}`),
         ]
       : [],
     saved,
     draft: {
       kpi: "",
-      ...draftShares(agent, rules),
-      points: draftPoints(agent, rules).join("\n"),
+      ...draftShares(agent, rules, work),
+      points: draftPoints(agent, rules, work).join("\n"),
       doneOn: null,
     } satisfies MprRecord,
     lastKpi: records.get(code + "|" + data.prior.from)?.kpi ?? "",

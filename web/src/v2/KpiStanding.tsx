@@ -1,9 +1,7 @@
 // KPI standing on Home and on a profile.
 import { Link } from "react-router-dom";
 import {
-  factKeys,
   levelNames,
-  type AgentKpi,
   type KpiLevel,
   type kpiRisk,
 } from "../../../server/src/v2/kpi";
@@ -59,51 +57,6 @@ export function KpiRiskCard({ people }: { people: KpiRisk }) {
           Nobody is losing KPI or one step from it this cycle.
         </p>
       )}
-    </Section>
-  );
-}
-
-const rowNames = {
-  quality: "Quality",
-  phone: "Phone",
-  lateness: "Lateness",
-  breaks: "Breaks",
-  leave: "Leave",
-} as const;
-
-export function KpiPanel({ kpi }: { kpi: AgentKpi }) {
-  return (
-    <Section
-      title="KPI standing"
-      action={<Level level={kpi.level} />}
-      className="kpi-panel"
-    >
-      <dl>
-        {factKeys.map((key) => {
-          const { value, hint, level } = kpi.facts[key];
-          return (
-            <div key={key}>
-              <dt>{rowNames[key]}</dt>
-              <dd>
-                <strong className={"kpi-" + (tones[level] || "good")}>
-                  {value}
-                </strong>
-                {hint && <small>{hint}</small>}
-                {key === "phone" && (
-                  <small>
-                    {kpi.targets
-                      .filter((row) => row.met)
-                      .map(
-                        (row) => `${row.name} ${row.text}, target ${row.goal}`,
-                      )
-                      .join(" · ")}
-                  </small>
-                )}
-              </dd>
-            </div>
-          );
-        })}
-      </dl>
     </Section>
   );
 }

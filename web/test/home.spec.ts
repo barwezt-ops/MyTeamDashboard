@@ -91,7 +91,7 @@ test("Home answers the shift questions from real numbers", async ({
 
 test("Home shows loading, error and retry states", async ({ page }) => {
   let fail = true;
-  await page.route("**/api/v2/home", (route) =>
+  await page.route(/\/api\/v2\/home\?/, (route) =>
     fail
       ? route.fulfill({
           status: 503,

@@ -2,6 +2,7 @@
 // recorded patterns, coaching, notes and discrepancies.
 import { callsView } from "./calls.js";
 import type { LadderStep } from "../db/comfort.js";
+import type { KpiRule } from "../db/kpi.js";
 import {
   ladderStanding,
   latenessSplit,
@@ -169,6 +170,7 @@ export function profileView(
   code: string,
   discrepancies: DiscrepancyRow[],
   ladder: LadderStep[] = [],
+  rule: KpiRule | null = null,
 ) {
   const agent = data.agents.find((row) => row.code === code);
   if (!agent) return null;
@@ -202,7 +204,7 @@ export function profileView(
   const recorded = agent.calendar.flatMap((day) =>
     day.attendance ? [day.attendance] : [],
   );
-  const calls = callsView(data, agent);
+  const calls = callsView(data, agent, "this", rule);
   const timeline = agent.coaching.map((row) => {
     const followUp = agent.followUps.find((f) => f.coaching_id === row.id);
     return {
@@ -263,8 +265,8 @@ export function profileView(
     })),
     calls: {
       this: calls,
-      last: callsView(data, agent, "last"),
-      seven: callsView(data, agent, "seven"),
+      last: callsView(data, agent, "last", rule),
+      seven: callsView(data, agent, "seven", rule),
     },
     scorecard,
     lateness: {

@@ -220,7 +220,9 @@ function flatOwner(owner: Rows["owner"]) {
                     ]
                       .filter(Boolean)
                       .join("|")
-                  : row.key),
+                  : "key" in row
+                    ? row.key
+                    : row.cycle_from),
       value: row,
     })),
   );

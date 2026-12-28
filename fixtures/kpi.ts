@@ -1,5 +1,6 @@
 // Invented KPI rules for tests and screenshots. Real rules stay on the owner's PC.
 import type { KpiRule } from "../server/src/db/kpi.js";
+import type { OutboundSettings } from "../server/src/db/outbound.js";
 
 export const demoRule: KpiRule = {
   name: "Demo support",
@@ -25,4 +26,23 @@ export const demoRule: KpiRule = {
   prorateDays: 22,
   ignoreLeave: ["forced"],
   note: "Part-time agents are not prorated.",
+};
+
+export const demoOutboundRule: KpiRule = {
+  ...demoRule,
+  name: "Demo outbound",
+  accounts: ["Demo Outbound"],
+  qualityWeight: 30,
+  targets: [],
+  note: "",
+};
+export const demoOutbound: OutboundSettings = {
+  accounts: [],
+  from: null,
+  tasks: ["Demo confirmations", "Demo voicemails", "Demo rescheduling"],
+  eodWeight: 40,
+  trackerWeight: 20,
+  trackerMin: 95,
+  escalationWeight: 10,
+  escalationMax: 1,
 };

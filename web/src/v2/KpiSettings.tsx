@@ -10,6 +10,8 @@ import { api } from "../api";
 import { ErrorNotice, Section } from "../components/ui";
 import { useView } from "./context";
 import { useSave } from "./dialogs";
+import { OutboundSettings } from "./OutboundSettings";
+import type { OutboundSettings as Outbound } from "../../../server/src/db/outbound";
 
 type Row = Record<string, string>;
 type Column = {
@@ -350,13 +352,14 @@ export function KpiSettings() {
   const result = useView<{
     rules: KpiRule[];
     accounts: string[];
+    outbound: Outbound;
     conflicts: string[];
   }>("/v2/kpi-rules");
   if (!result.data)
     return result.error ? <ErrorNotice>{result.error}</ErrorNotice> : null;
-  const { rules, accounts, conflicts } = result.data;
+  const { rules, accounts, outbound, conflicts } = result.data;
   return (
-    <div id="kpi-rules">
+    <div id="kpi-rules" className="stack">
       <Section title="KPI rules">
         {!!conflicts.length && (
           <div className="panel-body notice-line kpi-conflicts" role="status">
@@ -370,6 +373,7 @@ export function KpiSettings() {
         )}
         <Editor key={JSON.stringify(rules)} saved={rules} accounts={accounts} />
       </Section>
+      <OutboundSettings key={JSON.stringify(outbound)} saved={outbound} />
     </div>
   );
 }

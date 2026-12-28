@@ -4,7 +4,7 @@ import { coveredConfig as loadConfig } from "./sample.js";
 import { sampleSourceDate } from "../src/fetch/sampleDate.js";
 import { checkColumns, indexOf } from "../src/parse/columns.js";
 import { clean, codeOf, localDate, parseDate } from "../src/parse/normalize.js";
-import { parseMaster } from "../src/parse/master.js";
+import { parseMaster, rosterLine } from "../src/parse/master.js";
 import { parseStatus } from "../src/parse/status.js";
 import { parseSchedule } from "../src/parse/schedule.js";
 import { parseAttendance } from "../src/parse/attendance.js";
@@ -362,4 +362,36 @@ it("provides one date sample per configured sheet mapping", () => {
   expect(
     sampleSourceDate(sample("attendance-wide"), config, "attendance", now),
   ).toBe(today);
+});
+
+it("reads leavers and lines from a roster sheet that keeps everyone", () => {
+  const config = loadConfig();
+  const rows = sample("master").map((row) => [...row]);
+  const { master } = config.sources;
+  const parsed = configSchema.parse({
+    ...config,
+    sources: {
+      ...config.sources,
+      master: {
+        ...master,
+        status: { column: "r", header: "Status", left: ["Resigned"] },
+        lines: { "Inbound (Training)": "Training desk", Support: "Inbound" },
+      },
+    },
+  });
+  expect(() => parseMaster(rows, parsed, today)).toThrow(
+    "COLUMN_HEADER_MISMATCH:status",
+  );
+  rows[0][17] = "Status";
+  const active = () => parseMaster(rows, parsed, today).agents[0].active;
+  rows[1][17] = "Active";
+  expect(active()).toBe(true);
+  rows[1][17] = " resigned ";
+  expect(active()).toBe(false);
+  const line = (account: string, account2: string) =>
+    rosterLine(parsed, { account, account2 });
+  expect(line("support", "Inbound (WH/ BH)")).toBe("Inbound");
+  expect(line("Support", "inbound (training)")).toBe("Training desk");
+  expect(line("Other", "")).toBeNull();
+  expect(rosterLine(config, { account: "Support", account2: "" })).toBeNull();
 });

@@ -3,6 +3,7 @@ import { schedulePreferencesSchema } from "../db/plan.js";
 import { followupSchema } from "../db/followup.js";
 import { comfortSchema } from "../db/comfort.js";
 import { kpiSchema, mprSchema } from "../db/kpi.js";
+import { outboundNumbersSchema, outboundSchema } from "../db/outbound.js";
 import { callPreferencesSchema } from "./callPreferences.js";
 import { z } from "zod";
 import { statuses } from "../api/dto.js";
@@ -156,6 +157,28 @@ export const ownerBackupSchema = z
           value: json(
             (value) => mprSchema.safeParse(value).success,
             "Invalid monthly review",
+          ),
+        }),
+      )
+      .optional(),
+    outboundPreferences: z
+      .array(
+        z.strictObject({
+          id: z.literal(1),
+          value: json(
+            (value) => outboundSchema.safeParse(value).success,
+            "Invalid outbound settings",
+          ),
+        }),
+      )
+      .optional(),
+    outboundNumbers: z
+      .array(
+        z.strictObject({
+          cycle_from: z.iso.date(),
+          value: json(
+            (value) => outboundNumbersSchema.safeParse(value).success,
+            "Invalid outbound numbers",
           ),
         }),
       )
@@ -401,6 +424,8 @@ const tables = [
   ["wfm_requests", "wfmRequests", "code,date"],
   ["kpi_preferences", "kpiPreferences", "id"],
   ["mpr_records", "mprRecords", "code,cycle_from"],
+  ["outbound_preferences", "outboundPreferences", "id"],
+  ["outbound_numbers", "outboundNumbers", "cycle_from"],
   ["comfort_preferences", "comfortPreferences", "id"],
   ["followup_preferences", "followupPreferences", "id"],
   ["schedule_patterns", "schedulePatterns", "code,start_date"],

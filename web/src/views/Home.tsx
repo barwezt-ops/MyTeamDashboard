@@ -14,6 +14,11 @@ import type { Changes } from "../../../server/src/db/comfort";
 import { SinceLastPaste } from "../v2/Comfort";
 import { RosterHold } from "../v2/RosterHold";
 import { KpiRiskCard, type KpiRisk } from "../v2/KpiStanding";
+import { KpiTargetsCard } from "../v2/KpiDashboard";
+import { OutboundNumbersButton } from "../v2/OutboundNumbers";
+import { useRemembered } from "../v2/remember";
+import type { KpiTargetsView } from "../../../server/src/v2/kpi";
+import type { Side } from "../../../server/src/v2/sides";
 import { Link, useNavigate } from "react-router-dom";
 import { Star } from "lucide-react";
 import type { HomeView } from "../../../server/src/v2/home";
@@ -711,15 +716,89 @@ function ShoutOut({ view }: { view: HomeView }) {
   );
 }
 
+type SideView = HomeView & {
+  side: Side;
+  sides: Record<Side, { people: number; urgent: number }>;
+  tasks: string[];
+  cycle: string;
+  kpiTargets: KpiTargetsView;
+  closing: Closing;
+  kpiRisk: KpiRisk;
+  sinceLast: Changes | null;
+  readLine: string | null;
+};
+
+const sideNames = { inbound: "Inbound", outbound: "Outbound" } as const;
+
+function SideSwitch({
+  side,
+  view,
+  choose,
+}: {
+  side: Side;
+  view?: SideView;
+  choose: (side: Side) => void;
+}) {
+  return (
+    <div className="segmented side-switch" role="group" aria-label="Team side">
+      {(["inbound", "outbound"] as const).map((key) => (
+        <button
+          key={key}
+          type="button"
+          aria-pressed={side === key}
+          onClick={() => choose(key)}
+        >
+          {sideNames[key]}
+          {view && ` · ${view.sides[key].people}`}
+          {!!view?.sides[key].urgent && <b> {view.sides[key].urgent} urgent</b>}
+        </button>
+      ))}
+    </div>
+  );
+}
+
+/** What the outbound team works through every day. */
+function OutboundWork({ view }: { view: SideView }) {
+  return (
+    <Section
+      title="Outbound tasks"
+      className="outbound-work"
+      action={<OutboundNumbersButton cycle={view.cycle} />}
+    >
+      {view.tasks.length ? (
+        <ul className="chips panel-body outbound-tasks">
+          {view.tasks.map((task) => (
+            <li className="chip" key={task}>
+              {task}
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Empty>
+          No daily tasks listed yet.{" "}
+          <Link to="/settings?tab=rules#kpi-rules">Add them in Settings</Link>
+        </Empty>
+      )}
+    </Section>
+  );
+}
+
 export function Home() {
-  const result = useView<
-    HomeView & {
-      closing: Closing;
-      kpiRisk: KpiRisk;
-      sinceLast: Changes | null;
-      readLine: string | null;
-    }
-  >("/v2/home");
+  const [side, setSide] = useRemembered<Side>("home-side", "inbound");
+  const result = useView<SideView>("/v2/home?side=" + side);
+  return (
+    <>
+      <SideSwitch side={side} view={result.data} choose={setSide} />
+      <HomeSide key={side} result={result} />
+    </>
+  );
+}
+
+function HomeSide({
+  result,
+}: {
+  result: ReturnType<typeof useView<SideView>>;
+}) {
   const view = result.data;
   useHead(undefined, view?.summary);
   if (!view)
@@ -738,11 +817,26 @@ export function Home() {
         </div>
       </>
     );
+  const outbound = view.side === "outbound";
+  if (outbound && !view.sides.outbound.people)
+    return (
+      <>
+        <RosterHold />
+        <Section title="Outbound">
+          <Empty>
+            Nobody on your roster has an outbound account yet. People appear
+            here once your roster sheet lists them under one.
+          </Empty>
+        </Section>
+      </>
+    );
   return (
     <>
       <RosterHold />
       <Urgent view={view} />
       <FirstRow view={view} />
+      {outbound && <OutboundWork view={view} />}
+      <KpiTargetsCard view={view.kpiTargets} outbound={outbound} />
       <SoFar view={view} />
       <div className="home-split">
         <div className="stack">

@@ -212,3 +212,6 @@ CREATE TABLE IF NOT EXISTS roster_hold (id INTEGER PRIMARY KEY CHECK(id=1), valu
 -- Company KPI rules the owner entered, and monthly reviews by cycle.
 CREATE TABLE IF NOT EXISTS kpi_preferences (id INTEGER PRIMARY KEY CHECK(id=1), value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS mpr_records (code TEXT NOT NULL, cycle_from TEXT NOT NULL, value TEXT NOT NULL, PRIMARY KEY(code,cycle_from));
+-- How the outbound team is scored, and the numbers the owner types for a cycle.
+CREATE TABLE IF NOT EXISTS outbound_preferences (id INTEGER PRIMARY KEY CHECK(id=1), value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS outbound_numbers (cycle_from TEXT PRIMARY KEY, value TEXT NOT NULL);

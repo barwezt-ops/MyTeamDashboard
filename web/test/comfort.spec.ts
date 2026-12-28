@@ -50,7 +50,7 @@ test("last paste, remembered filters, ladder and the 1:1 summary", async ({
   ).toBeVisible();
 
   // The fixture has no live paste, so the summary is added to the reply.
-  await page.route("**/api/v2/home", async (route) => {
+  await page.route(/\/api\/v2\/home\?/, async (route) => {
     const response = await route.fetch();
     await route.fulfill({
       response,

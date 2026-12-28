@@ -110,11 +110,20 @@ The roster sync runs Sundays at 12:00 Cairo. The daily schedule, attendance and 
 
 Both are optional, off by default and read by public CSV link. Put real sheet and tab IDs only in your private `config/sources.local.json`.
 
-**Line/queue tab.** Check the headers first, then set `sources.lineQueue` with `enabled: true`, `sheetId` and `gid`. The tab needs `Code`, `Line`, `Account` and one column per weekday (`Monday` or `Mon`). If it labels the first three differently, set `headers: { "code": "…", "line": "…", "account": "…" }`. Only those columns are kept, for your team. Each change of line, account or weekly template is added to history. The weekly template is used only when the dated schedule has no entry (no row or a blank cell).
+**Line/queue tab.** Check the headers first, then set `sources.lineQueue` with `enabled: true`, `sheetId` and `gid`. The tab needs `Code`, `Line`, `Account` and one column per weekday (`Monday` or `Mon`). If it labels the first three differently, set `headers: { "code": "…", "line": "…", "account": "…" }`. Only those columns are kept, for your team. Each change of line, account or weekly template is added to history. If you map lines on the roster sheet (below), the line comes from there and this tab only supplies the weekly shifts. The weekly template is used only when the dated schedule has no entry (no row or a blank cell).
 
 ```text
 npm run test-link -- '<view-link>' --source=lineQueue
 ```
+
+**Lines, departments and leavers from the house master sheet.** Departments always come from the roster's Account 2. Two optional keys under `sources.master` take the rest from the same sheet:
+
+```json
+"status": { "column": "R", "header": "Status", "left": ["Resigned"] },
+"lines": { "Demo Call Center": "Inbound", "Demo Dental": "Dental" }
+```
+
+`status` names the column that says who has left, for a sheet that keeps leavers listed. `lines` gives the line for each Account 2 or Account; Account 2 is tried first. An account you do not list keeps the queue tab's line.
 
 **QA sheet.** Run the check, which prints headers and a row count only. Stop there. If the report says `stop`, the sheet has headers that look like patient or caller data.
 
@@ -183,6 +192,14 @@ In Settings, **Lateness ladder** takes your company’s steps (incident number, 
 - **Monthly reviews** drafts the MPR email from the recorded facts. You fill in the KPI shares, edit the expectations and copy it. The app remembers who is done and last cycle's KPI. Nothing is sent.
 
 The rules ship empty. Enter them under **Settings → Rules & targets → KPI rules**, or keep them in a private JSON file outside the repo and run `npm run kpi-rules -- <file.json>`. The file replaces every saved rule. The format is `kpiSchema` in `server/src/db/kpi.ts`; `fixtures/kpi.ts` has an invented example. Hold time can be a target, but the phone data does not include it, so it shows "no data".
+
+**On a profile**, the KPI dashboard shows each measure with its result, target, gap and share, marked Met or Missed, and the Calls panel marks each period and each day against the same phone targets. Where the call flags are looser than the KPI, the KPI result wins.
+
+### Inbound and outbound
+
+Home has an **Inbound | Outbound** switch. It splits by roster account: anyone whose Account or Account 2 says outbound is on the outbound side, everyone else is inbound. List accounts under **Settings → Rules & targets → Outbound** if yours are named differently.
+
+The outbound measures (EOD average against the team average, tracker accuracy, client escalations) apply to people whose main account is outbound. They are not in any sheet, so type them once a cycle with **Enter outbound numbers** on Home, a profile or KPI & payroll. Weights, targets, the first cycle that counts and the daily task list ship empty. A measure without a target shows its number and is not marked met or missed. The private rules file can carry the same settings in an `outbound` block (`outboundSchema` in `server/src/db/outbound.ts`).
 
 ## When many people leave the team at once
 

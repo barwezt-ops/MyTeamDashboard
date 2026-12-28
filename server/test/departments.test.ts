@@ -21,6 +21,8 @@ it.each([
   ["Inbound (Training)", ["Training"]],
   ["Inbound (WH/ AC)", ["WH", "AC"]],
   ["Dental/inbound", ["Dental"]],
+  ["Outbound/Demo Clinic", ["Demo Clinic"]],
+  ["Dental Work Outbound", ["Dental Work Outbound"]],
   ["  ", []],
   ["Inbound ()", []],
   [null, []],

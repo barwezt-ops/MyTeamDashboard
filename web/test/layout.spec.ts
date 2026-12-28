@@ -26,7 +26,7 @@ for (const values of ["recorded", "longest"] as const)
     page,
   }) => {
     if (values === "longest")
-      await page.route("**/api/v2/home", async (route) => {
+      await page.route(/\/api\/v2\/home\?/, async (route) => {
         const response = await route.fetch();
         const view = await response.json();
         view.exceptions = view.exceptions.map((row: object) => ({
