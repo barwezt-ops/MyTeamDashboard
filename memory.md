@@ -1,10 +1,11 @@
 # memory.md — Team Dashboard
-_Last updated: 2026-12-28 for the KPI dashboard and house master sheet deployment._
+_Last updated: 2026-12-31 for the roster header fix._
 
 
 > Public repo: no real names, codes, sheet IDs or env values in this file. Refer to config keys (e.g. `sources.master.sheetId`) and roles ("the owner", "the covered TL", "the STL").
 
 ## 1. Snapshot
+- **Roster header fix (2026-12-31):** the house master sheet renamed the heading of its name column, so every roster sync and Sync All failed with `COLUMN_HEADER_MISMATCH:name`. The owner approved fixing it. Only `sources.master.expectHeaders.name` changed, in private config. After a SQLite snapshot (`dashboard.pre-google-schedule.db`) and a restart, Sync All passed for every source with the same 19 active agents. No code changes.
 - **KPI dashboard and house master sheet deployed (2026-12-28):** the owner approved merging PR #51, deploying, switching the roster and loading the outbound rules. Merged as `78ee058` and deployed after a SQLite snapshot (`dashboard.pre-kpi-lines-deploy.db`); the previous private config is kept beside the data folder. The deploy itself only added two empty tables. The roster now reads the house master sheet, and the change matched the dry run. Sync All passed on the second try. Owner-entered rows and discrepancy comments are unchanged. Checked by calculating both Home sides from the live database, not by signing in to the live screens. **Waiting on the owner:** targets for tracker accuracy and client escalations, and whether a sheet tracks the outbound results. Outbound measures count from the 21 January 2027 cycle.
 - **KPI dashboard, inbound/outbound Home, house master sheet (2026-12-28):** `feature/kpi-profile-lines` from `94589a3`, in the external `TD-work/kpi-lines` worktree. Gate: lint, typecheck, 457 unit tests (one existing skip), build:smoke, all 48 serial browser checks; the previous release opened a database with the new tables. Merged and deployed on 2026-12-28, see above. A dry run of the new roster settings on the real house master sheet gave the owner's expected new team, with moves and leavers recognised and no confirmation needed; nothing was saved.
 - **KPI and payroll release deployed (2026-12-28):** the owner approved merging and deploying PR #48. Merged as `37b6153`, the same tree as the tested head, and deployed after a SQLite snapshot (`dashboard.pre-kpi-payroll-deploy.db`). No table changed during the deploy. The owner's KPI rules are loaded for three accounts. The roster source now uses the read-only Google sign-in in private config, because the office firewall blocks the public link. **Waiting on the owner:** the TEAM tab still lists the old team. A rehearsal on a copy showed the confirmation appears once the tab is updated, and that approving it gives the expected team.
@@ -125,6 +126,7 @@ _Last updated: 2026-12-28 for the KPI dashboard and house master sheet deploymen
 - Free VM: systemd reads root-only `/etc/team-dashboard.env`, data lives in `/var/lib/team-dashboard`, and Tailscale Serve proxies HTTPS to `127.0.0.1:3000`. The README retains Railway as an optional path.
 
 ## 5. Decisions log (append-only)
+- 2026-12-31: the schedule and queue tabs stay on the public link. Moving them to the Google sign-in was tried and undone: the running app already trusts the company certificate, and Google access needs a fixed `stopColumn` that breaks when date columns are added to the schedule.
 - 2026-12-28: the owner asked for departments or lines from the house master sheet. The whole roster source moves to it instead of adding a second lookup, because that sheet has the same columns as the TEAM tab and is kept current, while the TEAM tab was stale. Leavers stay listed there with a status and no last working day, so a status column is needed or they would come back. The keys sit outside the strict column map so the previous release still reads the config.
 - 2026-12-28: side = Account or Account 2 says outbound; the outbound KPI measures follow the main account only, like the KPI rules. Outbound work inside another account shows on the outbound side with its own account's KPI.
 - 2026-12-28: outbound settings and numbers live in new tables because the KPI rules schema is strict and the previous release must open the database. Tracker and escalation targets ship empty: the owner's scheme gives weights but no numbers. Measures before their first cycle are shown but not counted.
@@ -238,6 +240,7 @@ _Last updated: 2026-12-28 for the KPI dashboard and house master sheet deploymen
 | 2026-12-25 | Not built: full EOD draft, off-queue log, request tracker, service level and idle time, warnings log | The owner turned these ideas down. | - |
 
 ## 6. Known issues & tech debt
+- 2026-12-31: a failed roster stops the rest of Sync All, including the schedule and queue tabs. The scheduled daily sync only reads the roster when its last success is over 7 days old, so it carries on until then. The first read after the app starts can fail with "Could not reach Google" and passes on a later run; the cause is not confirmed.
 - 2026-12-28: run `update.cmd` from PowerShell or Command Prompt. From Git Bash its own `tar` is found first and the update stops before changing anything ("Cannot connect to C:").
 - 2026-12-28: after an updater run, `schtasks /End` can leave the dashboard's Node process running, so the next start exits quietly and the old config stays loaded. Compare the process start time with the config change. The updater's own stop signal ends it cleanly.
 - 2026-12-28: on this PC the scheduled task starts the dashboard with an extra company certificate from `.windows-runtime/sync-trust`. A command-line sync does not have it, so public-link sources fail there with "fetch failed" unless `NODE_EXTRA_CA_CERTS` points at the same file. Certificate checks stay on.
@@ -306,6 +309,9 @@ _Last updated: 2026-12-28 for the KPI dashboard and house master sheet deploymen
 - **Process notes from reviews:** keep one phase per PR and stop at checkpoints; never push to the fork; memory.md/CLAUDE.md belong in the repo.
 
 ## 9. Changelog (append-only, newest first)
+
+### 2026-12-31 - Roster header fix
+- Updated the expected name heading in private config, restarted and ran Sync All. No code changes.
 
 ### 2026-12-28 - KPI dashboard and house master sheet deployed
 - Merged #51, deployed it, moved the roster to the house master sheet, ran Sync All and loaded the outbound KPI rules. No code changes.
